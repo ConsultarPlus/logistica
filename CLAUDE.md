@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Módulo de logística en Django 5.2 + PostgreSQL: ABM de clientes, choferes, camiones y remitos, y armado de hojas de ruta. El código, los nombres de URL y los textos de la interfaz están en español (es-ar).
+
+## Comandos
+
+El entorno virtual está en `.venv` (Windows); si no está activado, usar `.venv\Scripts\python.exe`.
+
+```bash
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+python manage.py test
+python manage.py test logistica_app.tests.LogisticaTests.test_patente_normalizada   # un solo test
+```
+
+Los tests corren contra PostgreSQL: el servidor tiene que estar levantado y el usuario necesita permiso para crear bases. La conexión se configura con `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`. Los valores por defecto válidos son los de `config/settings.py`; la tabla del README está desactualizada.
+
+## Arquitectura
+
+### ABM genéricos
+
+Cada entidad se define en `views.py` con una clase `XxxConfig` (modelo, form, `titulo`, `url_base`, `success_url`) combinada con las vistas base `ListadoView`, `AltaView`, `ModificacionView` y `BajaView`. La `Config` va primero en la herencia.
+
+`url_base` une las piezas: el diccionario `ABMS` de `urls.py` genera los nombres `<url_base>_lista`, `_alta`, `_modificacion` y `_baja`, y las plantillas genéricas (`listado.html`, `formulario.html`, `confirmar_baja.html`) arman los enlaces a partir de él. La clave en `ABMS` y el `url_base` deben coincidir.
+
+Para agregar una entidad: modelo, form (con `BootstrapMixin`), `Config` y vistas, entrada en `ABMS`, enlace en el menú de `base.html` y `admin.py`. Para agregar un campo: modelo, `Meta.fields` del form, `columnas` del listado y migración. `Cliente` tiene una estructura provisoria que se va a ampliar.
+
+### Hojas de ruta
+
+No usan el alta/modificación genérica: `HojaRutaFormMixin` redefine `post()` para guardar cabecera y `DetalleFormSet` en una misma transacción, así que `form_valid()` no se ejecuta.
+
+Las reglas de los renglones están repartidas:
+
+- **Modelo:** un remito viaja en una sola hoja (`OneToOneField`) y debe pertenecer al cliente del renglón (`HojaRutaDetalle.clean`).
+- **Formset** (`BaseDetalleFormSet`): al menos un remito por hoja y sin repetidos. El admin usa su propio inline, por lo que no exige el mínimo de un remito.
+- **Navegador** (`hoja_ruta_form.html`): filtra los remitos por cliente usando las clases `js-cliente`/`js-remito` que agrega el form y el mapa `remito_cliente` que pasa la vista.
+
+`HojaRutaDetalle.cliente` duplica a `Remito.cliente`: cambiarle el cliente a un remito ya asignado no actualiza el renglón.
+
+### Bajas
+
+Las FK usan `PROTECT` y `BajaView` convierte `ProtectedError` en un mensaje al usuario. La excepción es el detalle de la hoja, que se borra en cascada y deja libres sus remitos.
