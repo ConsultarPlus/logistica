@@ -78,7 +78,8 @@ logistica/
 - En la hoja de ruta, el remito debe pertenecer al cliente del renglón
   (el combo se filtra solo al elegir el cliente).
 - Un remito sólo puede estar en **una** hoja de ruta; la lista de remitos muestra en cuál está.
-- La hoja de ruta necesita al menos un remito; el detalle muestra el total de bultos y se puede imprimir.
+- Un remito cargado en una hoja de ruta no se puede modificar; para corregirlo, primero hay que quitarlo de la hoja.
+- La hoja de ruta puede quedar sin remitos; el detalle muestra el total de bultos y se puede imprimir.
 - No se puede borrar un cliente/chofer/camión/remito que esté en uso.
 
 ## Para ampliar Cliente

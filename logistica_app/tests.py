@@ -69,9 +69,10 @@ class LogisticaTests(TestCase):
         self.assertContains(resp, 'no pertenece a ese cliente')
         self.assertFalse(HojaRuta.objects.exists())
 
-    def test_hoja_sin_remitos_rechazada(self):
-        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([]))
-        self.assertContains(resp, 'al menos un remito')
+    def test_hoja_sin_remitos_permitida(self):
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([]), follow=True)
+        self.assertContains(resp, 'no tiene remitos')
+        self.assertEqual(HojaRuta.objects.get().total_bultos, 0)
 
     def test_remito_no_se_asigna_dos_veces(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
@@ -91,6 +92,25 @@ class LogisticaTests(TestCase):
         resp = self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), data)
         self.assertEqual(resp.status_code, 302, resp.content[:2000])
         self.assertEqual(hoja.detalles.count(), 2)
+
+    def test_remito_en_hoja_de_ruta_bloqueado(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
+        url = reverse('remito_modificacion', args=[self.r1.pk])
+        datos = {'codigo_interno': 'R1', 'cliente': self.cli2.pk, 'numero_cliente': '0001-1', 'cantidad_bultos': 9,
+                 'origen': 'Depósito', 'destino_localidad': 'Rosario', 'destino_domicilio': 'Córdoba 100'}
+
+        self.assertContains(self.client.get(url, follow=True), 'no se puede modificar')
+        self.assertContains(self.client.post(url, datos), 'no se puede modificar')
+        self.r1.refresh_from_db()
+        self.assertEqual((self.r1.cliente, self.r1.cantidad_bultos), (self.cli1, 5))
+        self.assertNotContains(self.client.get(reverse('remito_lista')), url)
+
+        # Al quitarlo de la hoja se puede volver a modificar
+        HojaRuta.objects.get().detalles.all().delete()
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertRedirects(self.client.post(url, datos), reverse('remito_lista'))
+        self.r1.refresh_from_db()
+        self.assertEqual((self.r1.cliente, self.r1.cantidad_bultos), (self.cli2, 9))
 
     def test_no_borra_cliente_con_remitos(self):
         resp = self.client.post(reverse('cliente_baja', args=[self.cli1.pk]), follow=True)
@@ -125,12 +145,12 @@ class LogisticaTests(TestCase):
         resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli2, self.r2)], codigo='HR2'))
         self.assertEqual(resp.status_code, 302)
 
-    def test_no_se_puede_quitar_todos_los_remitos(self):
+    def test_se_pueden_quitar_todos_los_remitos(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
         hoja = HojaRuta.objects.get()
         data = self.datos_hoja([(self.cli1, self.r1)])
         data.update({'detalles-INITIAL_FORMS': '1', 'detalles-0-id': hoja.detalles.get().pk,
                      'detalles-0-DELETE': 'on'})
         resp = self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), data)
-        self.assertContains(resp, 'al menos un remito')
-        self.assertEqual(hoja.detalles.count(), 1)
+        self.assertRedirects(resp, reverse('hoja_ruta_detalle', args=[hoja.pk]))
+        self.assertEqual(hoja.detalles.count(), 0)

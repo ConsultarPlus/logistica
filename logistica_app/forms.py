@@ -74,18 +74,14 @@ class BaseDetalleFormSet(forms.BaseInlineFormSet):
     def clean(self):
         super().clean()
         remitos = []
-        activos = 0
         for form in self.forms:
             if not hasattr(form, 'cleaned_data') or form.cleaned_data.get('DELETE'):
                 continue
             remito = form.cleaned_data.get('remito')
             if remito:
-                activos += 1
                 if remito in remitos:
                     raise forms.ValidationError(f'El remito {remito.codigo_interno} está cargado más de una vez.')
                 remitos.append(remito)
-        if activos == 0:
-            raise forms.ValidationError('La hoja de ruta debe tener al menos un remito.')
 
 
 DetalleFormSet = inlineformset_factory(

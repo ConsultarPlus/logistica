@@ -30,8 +30,12 @@
         {% else %}<span class="badge bg-secondary">Sin asignar</span>{% endif %}
       </td>
       <td class="text-end text-nowrap">
+        {% if r.detalle_hoja %}
+        <span class="text-muted" title="Bloqueado: para modificarlo, primero quitalo de la hoja de ruta"><i class="bi bi-lock-fill"></i></span>
+        {% else %}
         <a href="{% url 'remito_modificacion' r.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
         <a href="{% url 'remito_baja' r.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+        {% endif %}
       </td>
     </tr>
   {% empty %}

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms import Form
 from django.db.models import ProtectedError, Q
@@ -187,7 +188,19 @@ class RemitoLista(RemitoConfig, ListadoView):
 
 
 class RemitoAlta(RemitoConfig, AltaView): pass
-class RemitoModificacion(RemitoConfig, ModificacionView): pass
+
+
+class RemitoModificacion(RemitoConfig, ModificacionView):
+    def get(self, request, *args, **kwargs):
+        # El POST lo valida Remito.clean(); acá se evita abrir el formulario de un remito bloqueado
+        try:
+            self.get_object().validar_editable()
+        except ValidationError as e:
+            messages.error(request, e.message)
+            return redirect(self.success_url)
+        return super().get(request, *args, **kwargs)
+
+
 class RemitoBaja(RemitoConfig, BajaView): pass
 
 

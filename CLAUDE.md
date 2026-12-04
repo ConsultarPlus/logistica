@@ -35,10 +35,10 @@ No usan el alta/modificación genérica: `HojaRutaFormMixin` redefine `post()` p
 Las reglas de los renglones están repartidas:
 
 - **Modelo:** un remito viaja en una sola hoja (`OneToOneField`) y debe pertenecer al cliente del renglón (`HojaRutaDetalle.clean`).
-- **Formset** (`BaseDetalleFormSet`): al menos un remito por hoja y sin repetidos. El admin usa su propio inline, por lo que no exige el mínimo de un remito.
+- **Formset** (`BaseDetalleFormSet`): sin remitos repetidos. Una hoja puede no tener remitos.
 - **Navegador** (`hoja_ruta_form.html`): filtra los remitos por cliente usando las clases `js-cliente`/`js-remito` que agrega el form y el mapa `remito_cliente` que pasa la vista.
 
-`HojaRutaDetalle.cliente` duplica a `Remito.cliente`: cambiarle el cliente a un remito ya asignado no actualiza el renglón.
+Un remito cargado en una hoja queda bloqueado: para modificarlo hay que quitarlo antes de la hoja. Lo valida `Remito.clean()`, así que aplica a los formularios y al admin, pero no a `save()` ni `update()` directos. Esto también evita que `HojaRutaDetalle.cliente` quede distinto de `Remito.cliente`.
 
 ### Bajas
 

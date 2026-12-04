@@ -81,6 +81,16 @@ class Remito(models.Model):
             models.UniqueConstraint(fields=['cliente', 'numero_cliente'], name='uq_remito_cliente_numero'),
         ]
 
+    def validar_editable(self):
+        """Un remito cargado en una hoja de ruta queda bloqueado."""
+        hoja = HojaRuta.objects.filter(detalles__remito_id=self.pk).first() if self.pk else None
+        if hoja:
+            raise ValidationError(f'El remito está en la hoja de ruta {hoja.codigo} y no se puede modificar. '
+                                  'Para corregirlo, primero quitalo de la hoja.')
+
+    def clean(self):
+        self.validar_editable()
+
     def __str__(self):
         return f'{self.codigo_interno} (cliente: {self.cliente.codigo} / n° {self.numero_cliente})'
 
