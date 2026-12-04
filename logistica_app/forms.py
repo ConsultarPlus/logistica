@@ -1,6 +1,7 @@
 from django import forms
 from django.db.models import Q
 from django.forms import inlineformset_factory
+from django.utils.text import capfirst
 
 from .models import Camion, Chofer, Cliente, HojaRuta, HojaRutaDetalle, Remito
 
@@ -16,16 +17,30 @@ class BootstrapMixin:
             field.widget.attrs.setdefault('class', css)
 
 
+class CodigoAutomaticoMixin:
+    """Muestra el código automático como primer campo, sin permitir modificarlo."""
+    campo_codigo = 'codigo'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        nombre = self.campo_codigo
+        self.fields[nombre] = forms.CharField(
+            label=capfirst(self._meta.model._meta.get_field(nombre).verbose_name),
+            initial=getattr(self.instance, nombre) if self.instance.pk else 'Automático',
+            disabled=True, required=False)
+        self.order_fields([nombre])
+
+
 class ClienteForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Cliente
         fields = ['codigo', 'descripcion']
 
 
-class ChoferForm(BootstrapMixin, forms.ModelForm):
+class ChoferForm(BootstrapMixin, CodigoAutomaticoMixin, forms.ModelForm):
     class Meta:
         model = Chofer
-        fields = ['codigo', 'nombre', 'apellido', 'fecha_nacimiento', 'dni',
+        fields = ['nombre', 'apellido', 'fecha_nacimiento', 'dni',
                   'domicilio', 'cuit', 'observaciones']
         widgets = {
             'fecha_nacimiento': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
@@ -36,21 +51,23 @@ class ChoferForm(BootstrapMixin, forms.ModelForm):
 class CamionForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Camion
-        fields = ['marca', 'modelo', 'patente', 'observaciones']
+        fields = ['codigo_interno', 'marca', 'modelo', 'patente', 'observaciones']
         widgets = {'observaciones': forms.Textarea(attrs={'rows': 3})}
 
 
-class RemitoForm(BootstrapMixin, forms.ModelForm):
+class RemitoForm(BootstrapMixin, CodigoAutomaticoMixin, forms.ModelForm):
+    campo_codigo = 'codigo_interno'
+
     class Meta:
         model = Remito
-        fields = ['codigo_interno', 'cliente', 'numero_cliente', 'cantidad_bultos',
+        fields = ['cliente', 'numero_cliente', 'cantidad_bultos',
                   'origen', 'destino_localidad', 'destino_domicilio']
 
 
-class HojaRutaForm(BootstrapMixin, forms.ModelForm):
+class HojaRutaForm(BootstrapMixin, CodigoAutomaticoMixin, forms.ModelForm):
     class Meta:
         model = HojaRuta
-        fields = ['codigo', 'chofer', 'camion', 'fecha']
+        fields = ['chofer', 'camion', 'fecha']
         widgets = {'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
 

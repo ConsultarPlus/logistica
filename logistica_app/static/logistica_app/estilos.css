@@ -1,0 +1,77 @@
+/* Ajustes sobre Bootstrap 5. El rojo de la marca se reserva para el menú activo;
+   los botones principales son oscuros para no confundirse con los de eliminar. */
+:root {
+  --marca: #ff2015;
+  --tinta: #20242b;
+  --tinta-fuerte: #000;
+  --borde: #dfe2e6;
+  --fondo: #f5f6f7;
+  --bs-body-color: var(--tinta);
+  --bs-link-color-rgb: 32, 36, 43;
+  --bs-link-hover-color-rgb: 0, 0, 0;
+  --bs-border-color: var(--borde);
+}
+
+body { background: var(--fondo); }
+.btn { white-space: nowrap; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+
+/* Menú */
+.barra { background: #fff; border-bottom: 1px solid var(--borde); padding-block: 0; }
+.barra .navbar-brand { padding-block: .6rem; margin-right: 1.5rem; }
+.barra .nav-link { color: #555c66; padding: 1.1rem .9rem; border-bottom: 3px solid transparent; }
+.barra .nav-link:hover { color: var(--tinta); }
+.barra .nav-link.active { color: var(--tinta); font-weight: 600; border-bottom-color: var(--marca); }
+@media (max-width: 991.98px) {
+  .barra .nav-link { padding: .6rem .75rem; border-bottom: 0; border-left: 3px solid transparent; }
+  .barra .nav-link.active { border-left-color: var(--marca); }
+  .barra .navbar-collapse { padding-bottom: 1rem; }
+}
+
+/* Botones */
+.btn-primary {
+  --bs-btn-bg: var(--tinta); --bs-btn-border-color: var(--tinta);
+  --bs-btn-hover-bg: var(--tinta-fuerte); --bs-btn-hover-border-color: var(--tinta-fuerte);
+  --bs-btn-active-bg: var(--tinta-fuerte); --bs-btn-active-border-color: var(--tinta-fuerte);
+  --bs-btn-focus-shadow-rgb: 32, 36, 43;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--tinta); --bs-btn-border-color: #b5bac1;
+  --bs-btn-hover-bg: var(--tinta); --bs-btn-hover-border-color: var(--tinta);
+  --bs-btn-active-bg: var(--tinta); --bs-btn-active-border-color: var(--tinta);
+  --bs-btn-focus-shadow-rgb: 32, 36, 43;
+}
+.btn-secondary {
+  --bs-btn-color: var(--tinta); --bs-btn-bg: #fff; --bs-btn-border-color: #b5bac1;
+  --bs-btn-hover-color: var(--tinta); --bs-btn-hover-bg: #eceef0; --bs-btn-hover-border-color: #b5bac1;
+  --bs-btn-active-color: var(--tinta); --bs-btn-active-bg: #e2e5e8; --bs-btn-active-border-color: #b5bac1;
+}
+
+/* Formularios */
+.form-control:focus, .form-select:focus { border-color: var(--tinta); box-shadow: 0 0 0 .2rem rgba(32, 36, 43, .15); }
+.form-label { font-weight: 500; margin-bottom: .3rem; }
+.card { border-color: var(--borde); }
+.card-header { background: #fff; }
+
+/* Tablas */
+.table > thead th { font-size: .85rem; font-weight: 600; color: #555c66; white-space: nowrap; }
+.table > :not(caption) > * > * { padding: .65rem .75rem; }
+main > .table:not(.table-bordered) {
+  border: 1px solid var(--borde); border-radius: .5rem;
+  border-collapse: separate; border-spacing: 0; overflow: hidden;
+}
+main > .table:not(.table-bordered) > tbody > tr:last-child > td { border-bottom: 0; }
+.table td { font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 767.98px) {
+  main > .table { display: block; overflow-x: auto !important; }
+}
+
+/* Impresión */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; font-size: 10pt; }
+  main.container { max-width: none; padding: 0 !important; }
+  .card { box-shadow: none !important; }
+  .table > thead th { white-space: normal; color: #000; }
+  .table > :not(caption) > * > * { padding: .35rem .5rem; }
+}

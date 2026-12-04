@@ -14,7 +14,7 @@
       <div class="row">
         {% for field in form %}
         <div class="col-md-3 mb-3">
-          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }} *</label>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
           {{ field }}
           {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
         </div>
@@ -27,7 +27,7 @@
   <div class="card shadow-sm mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
       <span class="fw-semibold">Clientes y remitos</span>
-      <button type="button" class="btn btn-sm btn-success" id="agregar-renglon"><i class="bi bi-plus"></i> Agregar renglón</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="agregar-renglon"><i class="bi bi-plus"></i> Agregar renglón</button>
     </div>
     <div class="card-body">
       {{ formset.management_form }}

@@ -7,7 +7,8 @@ ABM de **clientes, choferes, camiones y remitos**, y armado de **hojas de ruta**
 
 1. Abrí pgAdmin → conectate a tu servidor.
 2. Clic derecho en *Databases* → *Create* → *Database...*
-3. Nombre: `logistica` → *Save*.
+3. Nombre: `Logistica` (con mayúscula) → *Save*.
+4. El usuario de la conexión (por defecto `logistica`) tiene que existir y tener permisos sobre esa base.
 
 ## 2. Abrir el proyecto en PyCharm
 
@@ -25,13 +26,13 @@ pip install -r requirements.txt
 
 | Variable      | Por defecto  |
 |---------------|--------------|
-| `DB_NAME`     | `logistica`  |
-| `DB_USER`     | `postgres`   |
-| `DB_PASSWORD` | `postgres`   |
+| `DB_NAME`     | `Logistica`  |
+| `DB_USER`     | `logistica`  |
+| `DB_PASSWORD` | ver `settings.py` |
 | `DB_HOST`     | `localhost`  |
 | `DB_PORT`     | `5432`       |
 
-Si tu contraseña de `postgres` es otra, cargala en PyCharm:
+Si tu contraseña es otra, cargala en PyCharm:
 *Run → Edit Configurations → (tu config de Django/manage.py) → Environment variables*,
 por ejemplo `DB_PASSWORD=miClave`. (O cambiá el valor por defecto directamente en `settings.py`.)
 
@@ -66,13 +67,15 @@ logistica/
 │   ├── views.py             # ABM genéricos + vistas de hoja de ruta
 │   ├── urls.py
 │   ├── admin.py
+│   ├── static/              # logo y estilos.css (colores de la marca)
 │   └── tests.py
 └── templates/               # Bootstrap 5 (vía CDN)
 ```
 
 ## Reglas de negocio implementadas
 
-- Códigos únicos en clientes, choferes, remitos (código interno) y hojas de ruta; patente única
+- Los códigos de choferes, remitos y hojas de ruta son correlativos y automáticos: se ven pero no se modifican. En una base nueva empiezan en 1.
+- Los códigos de clientes (alfanumérico) y camiones (numérico) se cargan a mano y no se repiten; patente única
   (se guarda en mayúsculas y sin espacios).
 - Un cliente no puede repetir su propio número de remito.
 - En la hoja de ruta, el remito debe pertenecer al cliente del renglón

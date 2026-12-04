@@ -158,8 +158,8 @@ class CamionConfig:
 
 
 class CamionLista(CamionConfig, ListadoView):
-    campos_busqueda = ['marca', 'modelo', 'patente']
-    columnas = [('Patente', 'patente'), ('Marca', 'marca'), ('Modelo', 'modelo')]
+    campos_busqueda = ['codigo_interno', 'marca', 'modelo', 'patente']
+    columnas = [('Cód. interno', 'codigo_interno'), ('Patente', 'patente'), ('Marca', 'marca'), ('Modelo', 'modelo')]
 
 
 class CamionAlta(CamionConfig, AltaView): pass

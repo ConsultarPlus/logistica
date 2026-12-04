@@ -3,6 +3,13 @@ from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
 
+def codigo_automatico(secuencia, etiqueta='código'):
+    """Código correlativo que asigna PostgreSQL al insertar; no se edita."""
+    return models.PositiveIntegerField(
+        etiqueta, unique=True, editable=False,
+        db_default=models.Func(models.Value(secuencia), function='nextval'))
+
+
 class Cliente(models.Model):
     # Estructura provisoria: se ampliará cuando esté definida la tabla completa.
     codigo = models.CharField('código', max_length=20, unique=True)
@@ -23,7 +30,7 @@ cuit_validator = RegexValidator(r'^\d{2}-?\d{8}-?\d$', 'Formato de CUIT inválid
 
 
 class Chofer(models.Model):
-    codigo = models.CharField('código', max_length=20, unique=True)
+    codigo = codigo_automatico('choferes_codigo_seq')
     nombre = models.CharField(max_length=100)
     apellido = models.CharField(max_length=100)
     fecha_nacimiento = models.DateField('fecha de nacimiento', null=True, blank=True)
@@ -43,6 +50,7 @@ class Chofer(models.Model):
 
 
 class Camion(models.Model):
+    codigo_interno = models.PositiveIntegerField('código interno', unique=True)
     marca = models.CharField(max_length=60)
     modelo = models.CharField(max_length=60)
     patente = models.CharField(max_length=10, unique=True)
@@ -63,7 +71,7 @@ class Camion(models.Model):
 
 
 class Remito(models.Model):
-    codigo_interno = models.CharField('código interno', max_length=20, unique=True)
+    codigo_interno = codigo_automatico('remitos_codigo_interno_seq', 'código interno')
     cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name='remitos')
     numero_cliente = models.CharField('n° de remito del cliente', max_length=30)
     cantidad_bultos = models.PositiveIntegerField('cantidad de bultos', validators=[MinValueValidator(1)])
@@ -100,7 +108,7 @@ class Remito(models.Model):
 
 
 class HojaRuta(models.Model):
-    codigo = models.CharField('código', max_length=20, unique=True)
+    codigo = codigo_automatico('hojas_ruta_codigo_seq')
     chofer = models.ForeignKey(Chofer, on_delete=models.PROTECT, related_name='hojas_ruta')
     camion = models.ForeignKey(Camion, on_delete=models.PROTECT, related_name='hojas_ruta', verbose_name='camión')
     fecha = models.DateField()

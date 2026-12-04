@@ -16,7 +16,7 @@ python manage.py test
 python manage.py test logistica_app.tests.LogisticaTests.test_patente_normalizada   # un solo test
 ```
 
-Los tests corren contra PostgreSQL: el servidor tiene que estar levantado y el usuario necesita permiso para crear bases. La conexión se configura con `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`. Los valores por defecto válidos son los de `config/settings.py`; la tabla del README está desactualizada.
+Los tests corren contra PostgreSQL: el servidor tiene que estar levantado y el usuario necesita permiso para crear bases. La conexión se configura con `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`. Los valores por defecto están en `config/settings.py`.
 
 ## Arquitectura
 
@@ -27,6 +27,10 @@ Cada entidad se define en `views.py` con una clase `XxxConfig` (modelo, form, `t
 `url_base` une las piezas: el diccionario `ABMS` de `urls.py` genera los nombres `<url_base>_lista`, `_alta`, `_modificacion` y `_baja`, y las plantillas genéricas (`listado.html`, `formulario.html`, `confirmar_baja.html`) arman los enlaces a partir de él. La clave en `ABMS` y el `url_base` deben coincidir.
 
 Para agregar una entidad: modelo, form (con `BootstrapMixin`), `Config` y vistas, entrada en `ABMS`, enlace en el menú de `base.html` y `admin.py`. Para agregar un campo: modelo, `Meta.fields` del form, `columnas` del listado y migración. `Cliente` tiene una estructura provisoria que se va a ampliar.
+
+### Códigos automáticos
+
+Los códigos de chofer, remito y hoja de ruta los asigna una secuencia de PostgreSQL (`codigo_automatico` en `models.py`). La secuencia se crea a mano en la migración (ver `0002`), antes del campo que la usa. `CodigoAutomaticoMixin` los muestra en los formularios como solo lectura. Los códigos de cliente (alfanumérico) y de camión (numérico) se cargan a mano.
 
 ### Hojas de ruta
 
@@ -39,6 +43,10 @@ Las reglas de los renglones están repartidas:
 - **Navegador** (`hoja_ruta_form.html`): filtra los remitos por cliente usando las clases `js-cliente`/`js-remito` que agrega el form y el mapa `remito_cliente` que pasa la vista.
 
 Un remito cargado en una hoja queda bloqueado: para modificarlo hay que quitarlo antes de la hoja. Lo valida `Remito.clean()`, así que aplica a los formularios y al admin, pero no a `save()` ni `update()` directos. Esto también evita que `HojaRutaDetalle.cliente` quede distinto de `Remito.cliente`.
+
+### Estilos
+
+Bootstrap 5 por CDN más `logistica_app/static/logistica_app/estilos.css`, que redefine sus variables. El rojo de la marca se reserva para el menú activo y los botones principales son oscuros, para no confundirlos con los de eliminar. La hoja de ruta se imprime desde su detalle: los ajustes están en `@media print` y `no-print` oculta elementos al imprimir.
 
 ### Bajas
 

@@ -13,18 +13,18 @@ class LogisticaTests(TestCase):
         self.client.login(username='test', password='test1234')
         self.cli1 = Cliente.objects.create(codigo='C1', descripcion='Cliente Uno')
         self.cli2 = Cliente.objects.create(codigo='C2', descripcion='Cliente Dos')
-        self.chofer = Chofer.objects.create(codigo='CH1', nombre='Juan', apellido='Pérez', dni='30123456')
-        self.camion = Camion.objects.create(marca='Iveco', modelo='Tector', patente='ab 123 cd')
-        self.r1 = Remito.objects.create(codigo_interno='R1', cliente=self.cli1, numero_cliente='0001-1',
+        self.chofer = Chofer.objects.create(nombre='Juan', apellido='Pérez', dni='30123456')
+        self.camion = Camion.objects.create(codigo_interno=1, marca='Iveco', modelo='Tector', patente='ab 123 cd')
+        self.r1 = Remito.objects.create(cliente=self.cli1, numero_cliente='0001-1',
                                         cantidad_bultos=5, origen='Depósito', destino_localidad='Rosario',
                                         destino_domicilio='Córdoba 100')
-        self.r2 = Remito.objects.create(codigo_interno='R2', cliente=self.cli2, numero_cliente='A-77',
+        self.r2 = Remito.objects.create(cliente=self.cli2, numero_cliente='A-77',
                                         cantidad_bultos=3, origen='Depósito', destino_localidad='Santa Fe',
                                         destino_domicilio='San Martín 200')
 
-    def datos_hoja(self, renglones, codigo='HR1'):
+    def datos_hoja(self, renglones):
         data = {
-            'codigo': codigo, 'chofer': self.chofer.pk, 'camion': self.camion.pk, 'fecha': '2026-12-04',
+            'chofer': self.chofer.pk, 'camion': self.camion.pk, 'fecha': '2026-12-04',
             'detalles-TOTAL_FORMS': str(len(renglones)), 'detalles-INITIAL_FORMS': '0',
             'detalles-MIN_NUM_FORMS': '0', 'detalles-MAX_NUM_FORMS': '1000',
         }
@@ -46,9 +46,41 @@ class LogisticaTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('cliente_lista')).status_code, 302)
 
+    def test_codigos_automaticos(self):
+        self.assertEqual(self.r2.codigo_interno, self.r1.codigo_interno + 1)
+
+        # Se ve en el formulario, pero lo que se envíe se ignora
+        codigo = self.chofer.codigo
+        url = reverse('chofer_modificacion', args=[self.chofer.pk])
+        self.assertContains(self.client.get(url), f'value="{codigo}"')
+        resp = self.client.post(url, {'codigo': '99999', 'nombre': 'Pedro', 'apellido': 'Pérez', 'dni': '30123456'})
+        self.assertRedirects(resp, reverse('chofer_lista'))
+        self.chofer.refresh_from_db()
+        self.assertEqual((self.chofer.codigo, self.chofer.nombre), (codigo, 'Pedro'))
+
+    def test_codigo_de_camion_manual(self):
+        datos = {'codigo_interno': '25', 'marca': 'Scania', 'modelo': 'P310', 'patente': 'AC456EF'}
+        self.assertRedirects(self.client.post(reverse('camion_alta'), datos), reverse('camion_lista'))
+        otro = Camion.objects.get(codigo_interno=25)
+        url = reverse('camion_modificacion', args=[otro.pk])
+        self.assertRedirects(self.client.post(url, {**datos, 'codigo_interno': '40'}), reverse('camion_lista'))
+        otro.refresh_from_db()
+        self.assertEqual(otro.codigo_interno, 40)
+
+        # No se puede repetir el de otro camión
+        resp = self.client.post(url, {**datos, 'codigo_interno': str(self.camion.codigo_interno)})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_admin_muestra_codigos(self):
+        self.client.force_login(User.objects.create_superuser('admin', password='test1234'))
+        for nombre, obj in [('chofer', self.chofer), ('camion', self.camion), ('remito', self.r1)]:
+            self.assertEqual(self.client.get(reverse(f'admin:logistica_app_{nombre}_add')).status_code, 200)
+            resp = self.client.get(reverse(f'admin:logistica_app_{nombre}_change', args=[obj.pk]))
+            self.assertEqual(resp.status_code, 200)
+
     def test_alta_chofer_y_busqueda(self):
         resp = self.client.post(reverse('chofer_alta'), {
-            'codigo': 'CH2', 'nombre': 'Ana', 'apellido': 'Gómez', 'fecha_nacimiento': '1990-05-01',
+            'nombre': 'Ana', 'apellido': 'Gómez', 'fecha_nacimiento': '1990-05-01',
             'dni': '35111222', 'domicilio': 'Calle 1', 'cuit': '27-35111222-4', 'observaciones': ''})
         self.assertRedirects(resp, reverse('chofer_lista'))
         resp = self.client.get(reverse('chofer_lista'), {'q': 'gómez'})
@@ -56,7 +88,7 @@ class LogisticaTests(TestCase):
 
     def test_crear_hoja_ruta_con_dos_clientes(self):
         resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
-        hoja = HojaRuta.objects.get(codigo='HR1')
+        hoja = HojaRuta.objects.get()
         self.assertRedirects(resp, reverse('hoja_ruta_detalle', args=[hoja.pk]))
         self.assertEqual(hoja.detalles.count(), 2)
         self.assertEqual(hoja.total_bultos, 8)
@@ -76,7 +108,7 @@ class LogisticaTests(TestCase):
 
     def test_remito_no_se_asigna_dos_veces(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
-        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)], codigo='HR2'))
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(HojaRuta.objects.count(), 1)
 
@@ -96,7 +128,7 @@ class LogisticaTests(TestCase):
     def test_remito_en_hoja_de_ruta_bloqueado(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
         url = reverse('remito_modificacion', args=[self.r1.pk])
-        datos = {'codigo_interno': 'R1', 'cliente': self.cli2.pk, 'numero_cliente': '0001-1', 'cantidad_bultos': 9,
+        datos = {'cliente': self.cli2.pk, 'numero_cliente': '0001-1', 'cantidad_bultos': 9,
                  'origen': 'Depósito', 'destino_localidad': 'Rosario', 'destino_domicilio': 'Córdoba 100'}
 
         self.assertContains(self.client.get(url, follow=True), 'no se puede modificar')
@@ -121,8 +153,8 @@ class LogisticaTests(TestCase):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
         hoja = HojaRuta.objects.get()
         d1, d2 = hoja.detalles.order_by('remito__codigo_interno')
-        otro_chofer = Chofer.objects.create(codigo='CH2', nombre='Ana', apellido='Gómez', dni='35111222')
-        otro_camion = Camion.objects.create(marca='Scania', modelo='P310', patente='AC456EF')
+        otro_chofer = Chofer.objects.create(nombre='Ana', apellido='Gómez', dni='35111222')
+        otro_camion = Camion.objects.create(codigo_interno=2, marca='Scania', modelo='P310', patente='AC456EF')
 
         pagina = self.client.get(reverse('hoja_ruta_modificacion', args=[hoja.pk]))
         self.assertContains(pagina, 'Quitar')
@@ -139,10 +171,10 @@ class LogisticaTests(TestCase):
         hoja.refresh_from_db()
         self.assertEqual(hoja.chofer, otro_chofer)
         self.assertEqual(hoja.camion, otro_camion)
-        self.assertEqual(list(hoja.detalles.values_list('remito__codigo_interno', flat=True)), ['R1'])
+        self.assertEqual(list(hoja.detalles.values_list('remito__codigo_interno', flat=True)), [self.r1.codigo_interno])
 
         # R2 quedó libre: se puede usar en otra hoja
-        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli2, self.r2)], codigo='HR2'))
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli2, self.r2)]))
         self.assertEqual(resp.status_code, 302)
 
     def test_se_pueden_quitar_todos_los_remitos(self):
