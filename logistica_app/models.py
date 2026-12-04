@@ -1,0 +1,130 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, RegexValidator
+from django.db import models
+
+
+class Cliente(models.Model):
+    # Estructura provisoria: se ampliará cuando esté definida la tabla completa.
+    codigo = models.CharField('código', max_length=20, unique=True)
+    descripcion = models.CharField('descripción', max_length=200)
+
+    class Meta:
+        db_table = 'clientes'
+        ordering = ['descripcion']
+        verbose_name = 'cliente'
+        verbose_name_plural = 'clientes'
+
+    def __str__(self):
+        return f'{self.codigo} - {self.descripcion}'
+
+
+dni_validator = RegexValidator(r'^\d{7,8}$', 'El DNI debe tener 7 u 8 dígitos, sin puntos.')
+cuit_validator = RegexValidator(r'^\d{2}-?\d{8}-?\d$', 'Formato de CUIT inválido (ej: 20-12345678-9).')
+
+
+class Chofer(models.Model):
+    codigo = models.CharField('código', max_length=20, unique=True)
+    nombre = models.CharField(max_length=100)
+    apellido = models.CharField(max_length=100)
+    fecha_nacimiento = models.DateField('fecha de nacimiento', null=True, blank=True)
+    dni = models.CharField('DNI', max_length=8, unique=True, validators=[dni_validator])
+    domicilio = models.CharField(max_length=200, blank=True)
+    cuit = models.CharField('CUIT', max_length=13, blank=True, validators=[cuit_validator])
+    observaciones = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'choferes'
+        ordering = ['apellido', 'nombre']
+        verbose_name = 'chofer'
+        verbose_name_plural = 'choferes'
+
+    def __str__(self):
+        return f'{self.apellido}, {self.nombre} ({self.codigo})'
+
+
+class Camion(models.Model):
+    marca = models.CharField(max_length=60)
+    modelo = models.CharField(max_length=60)
+    patente = models.CharField(max_length=10, unique=True)
+    observaciones = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'camiones'
+        ordering = ['patente']
+        verbose_name = 'camión'
+        verbose_name_plural = 'camiones'
+
+    def save(self, *args, **kwargs):
+        self.patente = self.patente.upper().replace(' ', '')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.patente} - {self.marca} {self.modelo}'
+
+
+class Remito(models.Model):
+    codigo_interno = models.CharField('código interno', max_length=20, unique=True)
+    cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name='remitos')
+    numero_cliente = models.CharField('n° de remito del cliente', max_length=30)
+    cantidad_bultos = models.PositiveIntegerField('cantidad de bultos', validators=[MinValueValidator(1)])
+    origen = models.CharField(max_length=200)
+    destino_localidad = models.CharField('localidad de destino', max_length=100)
+    destino_domicilio = models.CharField('domicilio de destino', max_length=200)
+
+    class Meta:
+        db_table = 'remitos'
+        ordering = ['-id']
+        verbose_name = 'remito'
+        verbose_name_plural = 'remitos'
+        constraints = [
+            # Un cliente no puede repetir su propia numeración
+            models.UniqueConstraint(fields=['cliente', 'numero_cliente'], name='uq_remito_cliente_numero'),
+        ]
+
+    def __str__(self):
+        return f'{self.codigo_interno} (cliente: {self.cliente.codigo} / n° {self.numero_cliente})'
+
+    @property
+    def destino(self):
+        return f'{self.destino_domicilio}, {self.destino_localidad}'
+
+
+class HojaRuta(models.Model):
+    codigo = models.CharField('código', max_length=20, unique=True)
+    chofer = models.ForeignKey(Chofer, on_delete=models.PROTECT, related_name='hojas_ruta')
+    camion = models.ForeignKey(Camion, on_delete=models.PROTECT, related_name='hojas_ruta', verbose_name='camión')
+    fecha = models.DateField()
+
+    class Meta:
+        db_table = 'hojas_ruta'
+        ordering = ['-fecha', '-id']
+        verbose_name = 'hoja de ruta'
+        verbose_name_plural = 'hojas de ruta'
+
+    def __str__(self):
+        return f'{self.codigo} - {self.fecha:%d/%m/%Y}'
+
+    @property
+    def total_bultos(self):
+        return sum(d.remito.cantidad_bultos for d in self.detalles.select_related('remito'))
+
+
+class HojaRutaDetalle(models.Model):
+    """Cada renglón de la hoja: un cliente y el remito asociado."""
+    hoja_ruta = models.ForeignKey(HojaRuta, on_delete=models.CASCADE, related_name='detalles')
+    cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT)
+    # OneToOne: un remito sólo puede viajar en una hoja de ruta
+    remito = models.OneToOneField(Remito, on_delete=models.PROTECT, related_name='detalle_hoja')
+
+    class Meta:
+        db_table = 'hojas_ruta_detalle'
+        ordering = ['cliente__descripcion', 'remito__numero_cliente']
+        verbose_name = 'detalle de hoja de ruta'
+        verbose_name_plural = 'detalles de hoja de ruta'
+
+    def clean(self):
+        if self.remito_id and self.cliente_id and self.remito.cliente_id != self.cliente_id:
+            raise ValidationError({'remito': 'El remito seleccionado no pertenece a ese cliente.'})
+
+    def __str__(self):
+        return f'{self.hoja_ruta.codigo}: {self.cliente.codigo} / {self.remito.numero_cliente}'

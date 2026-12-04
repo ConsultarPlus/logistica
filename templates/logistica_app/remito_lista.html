@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Remitos{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Remitos</h2>
+  <a href="{% url 'remito_alta' %}" class="btn btn-primary"><i class="bi bi-plus"></i> Nuevo</a>
+</div>
+<form class="mb-3" method="get">
+  <div class="input-group">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Código, n° de cliente, cliente o localidad...">
+    <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </div>
+</form>
+<table class="table table-hover bg-white align-middle">
+  <thead>
+    <tr><th>Cód. interno</th><th>Cliente</th><th>N° cliente</th><th>Bultos</th><th>Origen</th><th>Destino</th><th>Hoja de ruta</th><th class="text-end">Acciones</th></tr>
+  </thead>
+  <tbody>
+  {% for r in object_list %}
+    <tr>
+      <td>{{ r.codigo_interno }}</td>
+      <td>{{ r.cliente.descripcion }}</td>
+      <td>{{ r.numero_cliente }}</td>
+      <td>{{ r.cantidad_bultos }}</td>
+      <td>{{ r.origen }}</td>
+      <td>{{ r.destino }}</td>
+      <td>
+        {% if r.detalle_hoja %}
+          <a href="{% url 'hoja_ruta_detalle' r.detalle_hoja.hoja_ruta.pk %}" class="badge bg-success text-decoration-none">{{ r.detalle_hoja.hoja_ruta.codigo }}</a>
+        {% else %}<span class="badge bg-secondary">Sin asignar</span>{% endif %}
+      </td>
+      <td class="text-end text-nowrap">
+        <a href="{% url 'remito_modificacion' r.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+        <a href="{% url 'remito_baja' r.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-muted">No hay remitos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% include 'logistica_app/_paginacion.html' %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load logistica_tags %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">{{ titulo }}</h2>
+  <a href="{% url url_base|add:'_alta' %}" class="btn btn-primary"><i class="bi bi-plus"></i> Nuevo</a>
+</div>
+
+<form class="mb-3" method="get">
+  <div class="input-group">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Buscar...">
+    <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </div>
+</form>
+
+<table class="table table-hover bg-white align-middle">
+  <thead>
+    <tr>
+      {% for etiqueta, campo in columnas %}<th>{{ etiqueta }}</th>{% endfor %}
+      <th class="text-end">Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for obj in object_list %}
+    <tr>
+      {% for etiqueta, campo in columnas %}<td>{{ obj|atributo:campo }}</td>{% endfor %}
+      <td class="text-end text-nowrap">
+        <a href="{% url url_base|add:'_modificacion' obj.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+        <a href="{% url url_base|add:'_baja' obj.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="99" class="text-muted">No hay registros.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% include 'logistica_app/_paginacion.html' %}
+{% endblock %}

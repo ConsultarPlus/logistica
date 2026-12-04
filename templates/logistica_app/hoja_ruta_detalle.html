@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Hoja de ruta {{ object.codigo }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Hoja de ruta {{ object.codigo }}</h2>
+  <div class="no-print">
+    <button onclick="window.print()" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> Imprimir</button>
+    <a href="{% url 'hoja_ruta_modificacion' object.pk %}" class="btn btn-outline-primary"><i class="bi bi-pencil"></i> Modificar</a>
+    <a href="{% url 'hoja_ruta_lista' %}" class="btn btn-secondary">Volver</a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body row">
+    <div class="col-md-3"><strong>Fecha:</strong> {{ object.fecha|date:"d/m/Y" }}</div>
+    <div class="col-md-5"><strong>Chofer:</strong> {{ object.chofer.apellido }}, {{ object.chofer.nombre }} (DNI {{ object.chofer.dni }})</div>
+    <div class="col-md-4"><strong>Camión:</strong> {{ object.camion.patente }} – {{ object.camion.marca }} {{ object.camion.modelo }}</div>
+  </div>
+</div>
+
+<table class="table table-bordered bg-white">
+  <thead class="table-light">
+    <tr><th>Cliente</th><th>N° remito cliente</th><th>Cód. interno</th><th>Bultos</th><th>Origen</th><th>Localidad destino</th><th>Domicilio destino</th></tr>
+  </thead>
+  <tbody>
+  {% for d in detalles %}
+    <tr>
+      <td>{{ d.cliente.codigo }} - {{ d.cliente.descripcion }}</td>
+      <td>{{ d.remito.numero_cliente }}</td>
+      <td>{{ d.remito.codigo_interno }}</td>
+      <td class="text-end">{{ d.remito.cantidad_bultos }}</td>
+      <td>{{ d.remito.origen }}</td>
+      <td>{{ d.remito.destino_localidad }}</td>
+      <td>{{ d.remito.destino_domicilio }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr class="fw-bold"><td colspan="3" class="text-end">Total de bultos</td><td class="text-end">{{ object.total_bultos }}</td><td colspan="3"></td></tr>
+  </tfoot>
+</table>
+{% endblock %}

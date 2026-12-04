@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Hojas de ruta{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Hojas de ruta</h2>
+  <a href="{% url 'hoja_ruta_alta' %}" class="btn btn-primary"><i class="bi bi-plus"></i> Nueva</a>
+</div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Código, apellido del chofer o patente..."></div>
+  <div class="col-md-3"><input type="date" name="desde" value="{{ desde }}" class="form-control" title="Desde"></div>
+  <div class="col-md-3"><input type="date" name="hasta" value="{{ hasta }}" class="form-control" title="Hasta"></div>
+  <div class="col-md-1"><button class="btn btn-outline-secondary w-100"><i class="bi bi-search"></i></button></div>
+</form>
+<table class="table table-hover bg-white align-middle">
+  <thead><tr><th>Código</th><th>Fecha</th><th>Chofer</th><th>Camión</th><th>Remitos</th><th class="text-end">Acciones</th></tr></thead>
+  <tbody>
+  {% for h in object_list %}
+    <tr>
+      <td><a href="{% url 'hoja_ruta_detalle' h.pk %}">{{ h.codigo }}</a></td>
+      <td>{{ h.fecha|date:"d/m/Y" }}</td>
+      <td>{{ h.chofer.apellido }}, {{ h.chofer.nombre }}</td>
+      <td>{{ h.camion.patente }}</td>
+      <td>{{ h.detalles.all|length }}</td>
+      <td class="text-end text-nowrap">
+        <a href="{% url 'hoja_ruta_detalle' h.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
+        <a href="{% url 'hoja_ruta_modificacion' h.pk %}" class="btn btn-sm btn-outline-primary" title="Modificar"><i class="bi bi-pencil"></i> Modificar</a>
+        <a href="{% url 'hoja_ruta_baja' h.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="text-muted">No hay hojas de ruta.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% include 'logistica_app/_paginacion.html' %}
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}Hoja de ruta{% endblock %}
+{% block content %}
+<h2 class="mb-3">{% if object %}Modificar hoja de ruta {{ object.codigo }}{% else %}Nueva hoja de ruta{% endif %}</h2>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  {# ---------------- Cabecera ---------------- #}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header fw-semibold">Datos generales</div>
+    <div class="card-body">
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="row">
+        {% for field in form %}
+        <div class="col-md-3 mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }} *</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ---------------- Detalle: cliente + remito ---------------- #}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">Clientes y remitos</span>
+      <button type="button" class="btn btn-sm btn-success" id="agregar-renglon"><i class="bi bi-plus"></i> Agregar renglón</button>
+    </div>
+    <div class="card-body">
+      {{ formset.management_form }}
+      {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+      <table class="table align-middle mb-0">
+        <thead><tr><th style="width:45%">Cliente</th><th style="width:45%">Remito</th><th></th></tr></thead>
+        <tbody id="renglones">
+        {% for f in formset %}
+          <tr class="renglon">
+            <td>{{ f.id }}{{ f.cliente }}{% for e in f.cliente.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.remito }}{% for e in f.remito.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                {% for e in f.non_field_errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+            <td class="text-center">
+              <span class="d-none">{{ f.DELETE }}</span>
+              <button type="button" class="btn btn-sm btn-outline-danger js-quitar" title="Quitar remito de la hoja"><i class="bi bi-x-lg"></i> Quitar</button>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <template id="renglon-vacio">
+        <tr class="renglon">
+          <td>{{ formset.empty_form.id }}{{ formset.empty_form.cliente }}</td>
+          <td>{{ formset.empty_form.remito }}</td>
+          <td class="text-center">
+              <span class="d-none">{{ formset.empty_form.DELETE }}</span>
+              <button type="button" class="btn btn-sm btn-outline-danger js-quitar" title="Quitar remito de la hoja"><i class="bi bi-x-lg"></i> Quitar</button>
+            </td>
+        </tr>
+      </template>
+      <p class="text-muted small mt-2 mb-0">Los renglones quitados se eliminan de la hoja al guardar, y esos remitos vuelven a quedar disponibles. El combo de remitos muestra sólo los remitos del cliente elegido que todavía no están asignados a otra hoja de ruta.</p>
+    </div>
+  </div>
+
+  <button class="btn btn-primary"><i class="bi bi-check"></i> Guardar</button>
+  <a href="{% url 'hoja_ruta_lista' %}" class="btn btn-secondary">Cancelar</a>
+</form>
+
+{{ remito_cliente|json_script:"remito-cliente" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const remitoCliente = JSON.parse(document.getElementById('remito-cliente').textContent);
+  const tbody = document.getElementById('renglones');
+  const total = document.getElementById('id_detalles-TOTAL_FORMS');
+
+  // Filtra las opciones del combo de remitos según el cliente elegido en el mismo renglón
+  function filtrarRemitos(fila) {
+    const cliente = fila.querySelector('.js-cliente').value;
+    const combo = fila.querySelector('.js-remito');
+    for (const opt of combo.options) {
+      if (!opt.value) continue;
+      const visible = cliente && String(remitoCliente[opt.value]) === cliente;
+      opt.hidden = !visible;
+      opt.disabled = !visible;
+    }
+    if (combo.selectedOptions[0] && combo.selectedOptions[0].disabled) combo.value = '';
+  }
+
+  // Marca/desmarca el renglón para eliminar (checkbox DELETE oculto del formset)
+  function alternarQuitar(fila) {
+    const chk = fila.querySelector('input[name$="-DELETE"]');
+    const btn = fila.querySelector('.js-quitar');
+    chk.checked = !chk.checked;
+    fila.classList.toggle('table-danger', chk.checked);
+    fila.querySelectorAll('select').forEach(sel => sel.style.textDecoration = chk.checked ? 'line-through' : '');
+    btn.innerHTML = chk.checked ? '<i class="bi bi-arrow-counterclockwise"></i> Deshacer' : '<i class="bi bi-x-lg"></i> Quitar';
+    btn.classList.toggle('btn-outline-danger', !chk.checked);
+    btn.classList.toggle('btn-outline-secondary', chk.checked);
+  }
+
+  function prepararFila(fila) {
+    fila.querySelector('.js-cliente').addEventListener('change', () => filtrarRemitos(fila));
+    fila.querySelector('.js-quitar').addEventListener('click', () => alternarQuitar(fila));
+    // Si el form volvió con errores y el renglón ya estaba marcado, mostrarlo así
+    const chk = fila.querySelector('input[name$="-DELETE"]');
+    if (chk.checked) { chk.checked = false; alternarQuitar(fila); }
+    filtrarRemitos(fila);
+  }
+
+  tbody.querySelectorAll('.renglon').forEach(prepararFila);
+
+  document.getElementById('agregar-renglon').addEventListener('click', () => {
+    const idx = parseInt(total.value, 10);
+    const html = document.getElementById('renglon-vacio').innerHTML.replace(/__prefix__/g, idx);
+    tbody.insertAdjacentHTML('beforeend', html);
+    total.value = idx + 1;
+    prepararFila(tbody.lastElementChild);
+  });
+})();
+</script>
+{% endblock %}

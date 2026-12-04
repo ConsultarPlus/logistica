@@ -1,0 +1,136 @@
+from datetime import date
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Camion, Chofer, Cliente, HojaRuta, Remito
+
+
+class LogisticaTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('test', password='test1234')
+        self.client.login(username='test', password='test1234')
+        self.cli1 = Cliente.objects.create(codigo='C1', descripcion='Cliente Uno')
+        self.cli2 = Cliente.objects.create(codigo='C2', descripcion='Cliente Dos')
+        self.chofer = Chofer.objects.create(codigo='CH1', nombre='Juan', apellido='Pérez', dni='30123456')
+        self.camion = Camion.objects.create(marca='Iveco', modelo='Tector', patente='ab 123 cd')
+        self.r1 = Remito.objects.create(codigo_interno='R1', cliente=self.cli1, numero_cliente='0001-1',
+                                        cantidad_bultos=5, origen='Depósito', destino_localidad='Rosario',
+                                        destino_domicilio='Córdoba 100')
+        self.r2 = Remito.objects.create(codigo_interno='R2', cliente=self.cli2, numero_cliente='A-77',
+                                        cantidad_bultos=3, origen='Depósito', destino_localidad='Santa Fe',
+                                        destino_domicilio='San Martín 200')
+
+    def datos_hoja(self, renglones, codigo='HR1'):
+        data = {
+            'codigo': codigo, 'chofer': self.chofer.pk, 'camion': self.camion.pk, 'fecha': '2026-12-04',
+            'detalles-TOTAL_FORMS': str(len(renglones)), 'detalles-INITIAL_FORMS': '0',
+            'detalles-MIN_NUM_FORMS': '0', 'detalles-MAX_NUM_FORMS': '1000',
+        }
+        for i, (cli, rem) in enumerate(renglones):
+            data[f'detalles-{i}-cliente'] = cli.pk
+            data[f'detalles-{i}-remito'] = rem.pk
+        return data
+
+    def test_patente_normalizada(self):
+        self.assertEqual(self.camion.patente, 'AB123CD')
+
+    def test_paginas_cargan(self):
+        for nombre in ['inicio', 'cliente_lista', 'chofer_lista', 'camion_lista', 'remito_lista',
+                       'hoja_ruta_lista', 'cliente_alta', 'chofer_alta', 'camion_alta', 'remito_alta',
+                       'hoja_ruta_alta']:
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
+
+    def test_requiere_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('cliente_lista')).status_code, 302)
+
+    def test_alta_chofer_y_busqueda(self):
+        resp = self.client.post(reverse('chofer_alta'), {
+            'codigo': 'CH2', 'nombre': 'Ana', 'apellido': 'Gómez', 'fecha_nacimiento': '1990-05-01',
+            'dni': '35111222', 'domicilio': 'Calle 1', 'cuit': '27-35111222-4', 'observaciones': ''})
+        self.assertRedirects(resp, reverse('chofer_lista'))
+        resp = self.client.get(reverse('chofer_lista'), {'q': 'gómez'})
+        self.assertContains(resp, '35111222')
+
+    def test_crear_hoja_ruta_con_dos_clientes(self):
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
+        hoja = HojaRuta.objects.get(codigo='HR1')
+        self.assertRedirects(resp, reverse('hoja_ruta_detalle', args=[hoja.pk]))
+        self.assertEqual(hoja.detalles.count(), 2)
+        self.assertEqual(hoja.total_bultos, 8)
+        detalle = self.client.get(reverse('hoja_ruta_detalle', args=[hoja.pk]))
+        self.assertContains(detalle, 'A-77')
+
+    def test_remito_de_otro_cliente_rechazado(self):
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r2)]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'no pertenece a ese cliente')
+        self.assertFalse(HojaRuta.objects.exists())
+
+    def test_hoja_sin_remitos_rechazada(self):
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([]))
+        self.assertContains(resp, 'al menos un remito')
+
+    def test_remito_no_se_asigna_dos_veces(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)], codigo='HR2'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(HojaRuta.objects.count(), 1)
+
+    def test_editar_hoja_ruta(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
+        hoja = HojaRuta.objects.get()
+        det = hoja.detalles.get()
+        self.assertEqual(self.client.get(reverse('hoja_ruta_modificacion', args=[hoja.pk])).status_code, 200)
+        data = self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)])
+        data['detalles-INITIAL_FORMS'] = '1'
+        data['detalles-0-id'] = det.pk
+        data['detalles-0-hoja_ruta'] = hoja.pk
+        resp = self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), data)
+        self.assertEqual(resp.status_code, 302, resp.content[:2000])
+        self.assertEqual(hoja.detalles.count(), 2)
+
+    def test_no_borra_cliente_con_remitos(self):
+        resp = self.client.post(reverse('cliente_baja', args=[self.cli1.pk]), follow=True)
+        self.assertContains(resp, 'No se puede eliminar')
+        self.assertTrue(Cliente.objects.filter(pk=self.cli1.pk).exists())
+
+    def test_modificar_chofer_camion_y_quitar_remito(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
+        hoja = HojaRuta.objects.get()
+        d1, d2 = hoja.detalles.order_by('remito__codigo_interno')
+        otro_chofer = Chofer.objects.create(codigo='CH2', nombre='Ana', apellido='Gómez', dni='35111222')
+        otro_camion = Camion.objects.create(marca='Scania', modelo='P310', patente='AC456EF')
+
+        pagina = self.client.get(reverse('hoja_ruta_modificacion', args=[hoja.pk]))
+        self.assertContains(pagina, 'Quitar')
+
+        data = self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)])
+        data.update({
+            'chofer': otro_chofer.pk, 'camion': otro_camion.pk,
+            'detalles-INITIAL_FORMS': '2',
+            'detalles-0-id': d1.pk, 'detalles-1-id': d2.pk,
+            'detalles-1-DELETE': 'on',  # quitar el remito R2
+        })
+        resp = self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), data)
+        self.assertEqual(resp.status_code, 302)
+        hoja.refresh_from_db()
+        self.assertEqual(hoja.chofer, otro_chofer)
+        self.assertEqual(hoja.camion, otro_camion)
+        self.assertEqual(list(hoja.detalles.values_list('remito__codigo_interno', flat=True)), ['R1'])
+
+        # R2 quedó libre: se puede usar en otra hoja
+        resp = self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli2, self.r2)], codigo='HR2'))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_no_se_puede_quitar_todos_los_remitos(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
+        hoja = HojaRuta.objects.get()
+        data = self.datos_hoja([(self.cli1, self.r1)])
+        data.update({'detalles-INITIAL_FORMS': '1', 'detalles-0-id': hoja.detalles.get().pk,
+                     'detalles-0-DELETE': 'on'})
+        resp = self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), data)
+        self.assertContains(resp, 'al menos un remito')
+        self.assertEqual(hoja.detalles.count(), 1)
