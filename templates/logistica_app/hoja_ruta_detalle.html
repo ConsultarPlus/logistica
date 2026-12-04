@@ -17,6 +17,7 @@
     <div class="col-md-3"><strong>Fecha:</strong> {{ object.fecha|date:"d/m/Y" }}</div>
     <div class="col-md-5"><strong>Chofer:</strong> {{ object.chofer.apellido }}, {{ object.chofer.nombre }} (DNI {{ object.chofer.dni }})</div>
     <div class="col-md-4"><strong>Camión:</strong> {{ object.camion.patente }} – {{ object.camion.marca }} {{ object.camion.modelo }}</div>
+    <div class="col-md-12"><strong>Estado:</strong> {{ object.get_estado_display }}</div>
   </div>
 </div>
 

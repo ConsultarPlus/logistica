@@ -12,7 +12,7 @@
   <div class="col-md-1"><button class="btn btn-outline-secondary w-100"><i class="bi bi-search"></i></button></div>
 </form>
 <table class="table table-hover bg-white align-middle">
-  <thead><tr><th>Código</th><th>Fecha</th><th>Chofer</th><th>Camión</th><th>Remitos</th><th class="text-end">Acciones</th></tr></thead>
+  <thead><tr><th>Código</th><th>Fecha</th><th>Chofer</th><th>Camión</th><th>Estado</th><th>Remitos</th><th>Recorrido</th><th class="text-end">Acciones</th></tr></thead>
   <tbody>
   {% for h in object_list %}
     <tr>
@@ -20,7 +20,13 @@
       <td>{{ h.fecha|date:"d/m/Y" }}</td>
       <td>{{ h.chofer.apellido }}, {{ h.chofer.nombre }}</td>
       <td>{{ h.camion.patente }}</td>
+      <td class="text-nowrap">{{ h.get_estado_display }}</td>
       <td>{{ h.detalles.all|length }}</td>
+      <td>
+        {% for enlace in h.enlaces_google_maps %}
+        <a href="{{ enlace }}" target="_blank" rel="noopener" class="link-primary d-block">Ver hoja de ruta en google maps{% if not forloop.first or not forloop.last %} (tramo {{ forloop.counter }}){% endif %}</a>
+        {% endfor %}
+      </td>
       <td class="text-end text-nowrap">
         <a href="{% url 'hoja_ruta_detalle' h.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
         <a href="{% url 'hoja_ruta_modificacion' h.pk %}" class="btn btn-sm btn-outline-primary" title="Modificar"><i class="bi bi-pencil"></i> Modificar</a>
@@ -28,7 +34,7 @@
       </td>
     </tr>
   {% empty %}
-    <tr><td colspan="6" class="text-muted">No hay hojas de ruta.</td></tr>
+    <tr><td colspan="8" class="text-muted">No hay hojas de ruta.</td></tr>
   {% endfor %}
   </tbody>
 </table>

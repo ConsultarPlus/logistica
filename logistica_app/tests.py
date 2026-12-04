@@ -1,4 +1,5 @@
 from datetime import date
+from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -24,7 +25,7 @@ class LogisticaTests(TestCase):
 
     def datos_hoja(self, renglones):
         data = {
-            'chofer': self.chofer.pk, 'camion': self.camion.pk, 'fecha': '2026-12-04',
+            'chofer': self.chofer.pk, 'camion': self.camion.pk, 'fecha': '2026-12-04', 'estado': '1',
             'detalles-TOTAL_FORMS': str(len(renglones)), 'detalles-INITIAL_FORMS': '0',
             'detalles-MIN_NUM_FORMS': '0', 'detalles-MAX_NUM_FORMS': '1000',
         }
@@ -143,6 +144,37 @@ class LogisticaTests(TestCase):
         self.assertRedirects(self.client.post(url, datos), reverse('remito_lista'))
         self.r1.refresh_from_db()
         self.assertEqual((self.r1.cliente, self.r1.cantidad_bultos), (self.cli2, 9))
+
+    def test_estado_hoja_ruta(self):
+        self.assertContains(self.client.get(reverse('hoja_ruta_alta')), '<option value="1" selected>Ruta no iniciada</option>')
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([]))
+        hoja = HojaRuta.objects.get()
+        self.client.post(reverse('hoja_ruta_modificacion', args=[hoja.pk]), {**self.datos_hoja([]), 'estado': '3'})
+        self.assertContains(self.client.get(reverse('hoja_ruta_lista')), 'En tránsito')
+
+    def test_enlace_google_maps(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
+        hoja = HojaRuta.objects.get()
+        self.assertContains(self.client.get(reverse('hoja_ruta_lista')), 'Ver hoja de ruta en google maps', count=1)
+        [enlace] = hoja.enlaces_google_maps
+        datos = parse_qs(urlparse(enlace).query)
+        self.assertEqual(datos['origin'], ['Depósito, Argentina'])
+        # El orden es el de la hoja (por descripción del cliente)
+        self.assertEqual(datos['waypoints'], ['San Martín 200, Santa Fe, Argentina'])
+        self.assertEqual(datos['destination'], ['Córdoba 100, Rosario, Argentina'])
+
+        # Con muchas paradas se divide en tramos encadenados
+        for i in range(12):
+            remito = Remito.objects.create(cliente=self.cli1, numero_cliente=f'X{i}', cantidad_bultos=1, origen='Depósito',
+                                           destino_localidad='Rosario', destino_domicilio=f'Mitre {i}')
+            hoja.detalles.create(cliente=self.cli1, remito=remito)
+        tramos = [parse_qs(urlparse(e).query) for e in hoja.enlaces_google_maps]
+        self.assertEqual(len(tramos), 2)
+        self.assertEqual(tramos[0]['destination'], tramos[1]['origin'])
+        self.assertEqual(len(tramos[0]['waypoints'][0].split('|')), 9)
+
+        hoja.detalles.all().delete()
+        self.assertEqual(hoja.enlaces_google_maps, [])
 
     def test_no_borra_cliente_con_remitos(self):
         resp = self.client.post(reverse('cliente_baja', args=[self.cli1.pk]), follow=True)

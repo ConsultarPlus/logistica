@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
@@ -108,10 +110,19 @@ class Remito(models.Model):
 
 
 class HojaRuta(models.Model):
+    class Estado(models.IntegerChoices):
+        NO_INICIADA = 1, 'Ruta no iniciada'
+        RETIRADO = 2, 'Retirado'
+        EN_TRANSITO = 3, 'En tránsito'
+        DEMORADO = 4, 'Demorado'
+        POSTERGADO = 5, 'Postergado'
+        ENTREGADO = 6, 'Entregado'
+
     codigo = codigo_automatico('hojas_ruta_codigo_seq')
     chofer = models.ForeignKey(Chofer, on_delete=models.PROTECT, related_name='hojas_ruta')
     camion = models.ForeignKey(Camion, on_delete=models.PROTECT, related_name='hojas_ruta', verbose_name='camión')
     fecha = models.DateField()
+    estado = models.PositiveSmallIntegerField(choices=Estado.choices, default=Estado.NO_INICIADA)
 
     class Meta:
         db_table = 'hojas_ruta'
@@ -125,6 +136,27 @@ class HojaRuta(models.Model):
     @property
     def total_bultos(self):
         return sum(d.remito.cantidad_bultos for d in self.detalles.select_related('remito'))
+
+    @property
+    def enlaces_google_maps(self):
+        """Recorrido en Google Maps: primero los orígenes y después los destinos, en el orden de la hoja.
+
+        Google acepta hasta 9 paradas intermedias por enlace; si hay más, se divide en tramos.
+        """
+        remitos = [d.remito for d in self.detalles.all()]
+        # dict.fromkeys saca los domicilios repetidos sin perder el orden
+        puntos = list(dict.fromkeys(
+            f'{domicilio}, Argentina' for domicilio in [r.origen for r in remitos] + [r.destino for r in remitos]))
+        maximo = 11  # salida + 9 paradas + llegada
+        enlaces = []
+        # Cada tramo empieza donde terminó el anterior
+        for i in range(0, len(puntos) - 1, maximo - 1):
+            salida, *paradas, llegada = puntos[i:i + maximo]
+            datos = {'api': 1, 'origin': salida, 'destination': llegada, 'travelmode': 'driving'}
+            if paradas:
+                datos['waypoints'] = '|'.join(paradas)
+            enlaces.append('https://www.google.com/maps/dir/?' + urlencode(datos))
+        return enlaces
 
 
 class HojaRutaDetalle(models.Model):
