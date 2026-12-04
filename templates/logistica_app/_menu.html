@@ -1,0 +1,7 @@
+<li class="nav-item">{% url 'cliente_lista' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Clientes</a></li>
+<li class="nav-item">{% url 'chofer_lista' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Choferes</a></li>
+<li class="nav-item">{% url 'camion_lista' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Camiones</a></li>
+<li class="nav-item">{% url 'remito_lista' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Remitos</a></li>
+<li class="nav-item">{% url 'hoja_ruta_lista' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Hojas de ruta</a></li>
+<li class="nav-item">{% url 'status' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Status</a></li>
+<li class="nav-item">{% url 'estadisticas' as u %}<a class="nav-link{% if u in request.path %} active{% endif %}" href="{{ u }}">Estadísticas</a></li>

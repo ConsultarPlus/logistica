@@ -1,17 +1,25 @@
+from collections import defaultdict
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms import Form
-from django.db.models import ProtectedError, Q
+from django.db.models import Count, F, ProtectedError, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.utils.formats import date_format
+from django.utils.text import capfirst
 from django.views.generic import (CreateView, DeleteView, DetailView, ListView,
                                   TemplateView, UpdateView)
 
 from .forms import (CamionForm, ChoferForm, ClienteForm, DetalleFormSet,
                     HojaRutaForm, RemitoForm)
-from .models import Camion, Chofer, Cliente, HojaRuta, Remito
+from .models import Camion, Chofer, Cliente, HojaRuta, HojaRutaDetalle, Remito
 
 
 # ---------------------------------------------------------------------------
@@ -91,15 +99,69 @@ class InicioView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['totales'] = {
-            'Clientes': Cliente.objects.count(),
-            'Choferes': Chofer.objects.count(),
-            'Camiones': Camion.objects.count(),
-            'Remitos': Remito.objects.count(),
-            'Remitos sin asignar': Remito.objects.filter(detalle_hoja__isnull=True).count(),
-            'Hojas de ruta': HojaRuta.objects.count(),
-        }
-        ctx['ultimas_hojas'] = HojaRuta.objects.select_related('chofer', 'camion')[:5]
+        ctx['totales'] = [
+            ('Clientes', Cliente.objects.count(), reverse('cliente_lista')),
+            ('Choferes', Chofer.objects.count(), reverse('chofer_lista')),
+            ('Camiones', Camion.objects.count(), reverse('camion_lista')),
+            ('Remitos', Remito.objects.count(), reverse('remito_lista')),
+            ('Remitos sin asignar', Remito.objects.filter(detalle_hoja__isnull=True).count(),
+             reverse('remito_lista') + '?sin_asignar=1'),
+            ('Hojas de ruta', HojaRuta.objects.count(), reverse('hoja_ruta_lista')),
+        ]
+        hojas = HojaRuta.objects.select_related('chofer', 'camion')
+        ctx['ultimas_hojas'] = hojas[:5]
+        ctx['hojas_del_dia'] = hojas.filter(fecha=timezone.localdate())
+        return ctx
+
+
+class StatusView(LoginRequiredMixin, TemplateView):
+    """Cuadrícula semanal: una fila por camión, una columna por día y sus hojas de ruta."""
+    template_name = 'logistica_app/status.html'
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        hoy = timezone.localdate()
+        try:
+            fecha = parse_date(self.request.GET.get('semana', '')) or hoy
+        except ValueError:
+            fecha = hoy
+        lunes = fecha - timedelta(days=fecha.weekday())
+        dias = [lunes + timedelta(days=i) for i in range(7)]
+
+        hojas = defaultdict(list)
+        for hoja in (HojaRuta.objects.filter(fecha__range=(dias[0], dias[-1]))
+                     .select_related('chofer').order_by('codigo')):
+            hojas[hoja.camion_id, hoja.fecha].append(hoja)
+
+        ctx.update(
+            hoy=hoy, dias=dias,
+            semana_anterior=lunes - timedelta(days=7), semana_siguiente=lunes + timedelta(days=7),
+            filas=[(camion, [hojas[camion.pk, dia] for dia in dias])
+                   for camion in Camion.objects.order_by('codigo_interno')])
+        return ctx
+
+
+class EstadisticasView(LoginRequiredMixin, TemplateView):
+    """Remitos y bultos cargados en hojas de ruta, agrupados por distintos criterios."""
+    template_name = 'logistica_app/estadisticas.html'
+
+    def resumen(self, criterio, etiqueta=str, orden='-bultos', limite=10):
+        filas = (HojaRutaDetalle.objects.values(clave=criterio)
+                 .annotate(hojas=Count('hoja_ruta', distinct=True), remitos=Count('pk'),
+                           bultos=Sum('remito__cantidad_bultos'))
+                 .order_by(orden)[:limite])
+        return [{**fila, 'etiqueta': etiqueta(fila['clave'])} for fila in filas]
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['resumenes'] = [
+            ('Por mes (últimos 12)', self.resumen(TruncMonth('hoja_ruta__fecha'), orden='-clave', limite=12,
+                                                  etiqueta=lambda mes: capfirst(date_format(mes, 'F Y')))),
+            ('Clientes con más bultos', self.resumen(F('cliente'), Cliente.objects.in_bulk().get)),
+            ('Choferes con más bultos', self.resumen(F('hoja_ruta__chofer'), Chofer.objects.in_bulk().get)),
+            ('Camiones con más bultos', self.resumen(F('hoja_ruta__camion'), Camion.objects.in_bulk().get)),
+            ('Localidades de destino con más bultos', self.resumen(F('remito__destino_localidad'))),
+        ]
         return ctx
 
 
@@ -184,7 +246,10 @@ class RemitoLista(RemitoConfig, ListadoView):
                        'cliente__descripcion', 'destino_localidad']
 
     def get_queryset(self):
-        return super().get_queryset().select_related('cliente', 'detalle_hoja__hoja_ruta')
+        qs = super().get_queryset().select_related('cliente', 'detalle_hoja__hoja_ruta')
+        if self.request.GET.get('sin_asignar'):
+            qs = qs.filter(detalle_hoja__isnull=True)
+        return qs
 
 
 class RemitoAlta(RemitoConfig, AltaView): pass

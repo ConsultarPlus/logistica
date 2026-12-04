@@ -1,0 +1,16 @@
+<table class="table table-hover">
+  <thead><tr><th>Código</th><th>Fecha</th><th>Chofer</th><th>Camión</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for h in hojas %}
+    <tr>
+      <td><a href="{% url 'hoja_ruta_detalle' h.pk %}">{{ h.codigo }}</a></td>
+      <td>{{ h.fecha|date:"d/m/Y" }}</td>
+      <td>{{ h.chofer }}</td>
+      <td>{{ h.camion.patente }}</td>
+      <td>{{ h.get_estado_display }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-muted">{{ vacio }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

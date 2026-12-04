@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
     path('', views.InicioView.as_view(), name='inicio'),
+    path('status/', views.StatusView.as_view(), name='status'),
+    path('estadisticas/', views.EstadisticasView.as_view(), name='estadisticas'),
 ]
 
 # Rutas ABM estándar: lista / nuevo / editar / eliminar

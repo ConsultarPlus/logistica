@@ -1,63 +1,84 @@
-/* Ajustes sobre Bootstrap 5. El rojo de la marca se reserva para el menú activo;
-   los botones principales son oscuros para no confundirse con los de eliminar. */
+/* Ajustes sobre Bootstrap 5. El rojo de la marca se reserva para la sección activa del menú
+   superior; el panel lateral y los botones son azules, y el rojo en botones indica eliminar. */
 :root {
   --marca: #ff2015;
-  --tinta: #20242b;
-  --tinta-fuerte: #000;
-  --borde: #dfe2e6;
+  --azul: #1b4f9c;         /* panel lateral y botones */
+  --azul-fuerte: #143c78;
+  --azul-texto: #1b4f9c;   /* azul legible sobre el fondo del tema */
+  --texto-tenue: #555c66;
   --fondo: #f5f6f7;
-  --bs-body-color: var(--tinta);
+  --bs-body-color: #20242b;
   --bs-link-color-rgb: 32, 36, 43;
   --bs-link-hover-color-rgb: 0, 0, 0;
-  --bs-border-color: var(--borde);
+  --bs-border-color: #dfe2e6;
+}
+[data-bs-theme=dark] {
+  --azul-texto: #94bbf5;
+  --texto-tenue: #a7afba;
+  --fondo: #14171b;
+  --bs-body-color: #e4e7eb;
+  --bs-body-bg: #1e2228;
+  --bs-link-color-rgb: 228, 231, 235;
+  --bs-link-hover-color-rgb: 255, 255, 255;
+  --bs-border-color: #373d46;
+  --bs-primary-rgb: 148, 187, 245;
 }
 
-body { background: var(--fondo); }
+body { background: var(--fondo); display: flex; flex-direction: column; min-height: 100vh; }
 .btn { white-space: nowrap; }
 h2 { font-size: 1.6rem; font-weight: 600; }
 
-/* Menú */
-.barra { background: #fff; border-bottom: 1px solid var(--borde); padding-block: 0; }
+/* Menú superior */
+.barra { background: var(--bs-body-bg); border-bottom: 1px solid var(--bs-border-color); padding-block: 0; }
 .barra .navbar-brand { padding-block: .6rem; margin-right: 1.5rem; }
-.barra .nav-link { color: #555c66; padding: 1.1rem .9rem; border-bottom: 3px solid transparent; }
-.barra .nav-link:hover { color: var(--tinta); }
-.barra .nav-link.active { color: var(--tinta); font-weight: 600; border-bottom-color: var(--marca); }
-@media (max-width: 991.98px) {
+.barra .navbar-brand img { display: block; }
+.barra .nav-link { color: var(--texto-tenue); padding: 1.63rem .9rem; border-bottom: 3px solid transparent; white-space: nowrap; }
+.barra .nav-link:hover { color: var(--bs-body-color); }
+.barra .nav-link.active { color: var(--bs-body-color); font-weight: 600; border-bottom-color: var(--marca); }
+@media (max-width: 1199.98px) {
   .barra .nav-link { padding: .6rem .75rem; border-bottom: 0; border-left: 3px solid transparent; }
   .barra .nav-link.active { border-left-color: var(--marca); }
   .barra .navbar-collapse { padding-bottom: 1rem; }
 }
 
+/* Panel lateral: en pantallas chicas se usa el menú superior desplegable */
+.contenido { display: flex; flex: 1; }
+.contenido > main { min-width: 0; }
+.lateral { flex: 0 0 210px; background: var(--azul); }
+.lateral .nav-item { border-bottom: 1px solid rgba(255, 255, 255, .35); }
+.lateral .nav-link { color: #fff; font-size: 1.15rem; padding: .85rem 1.25rem; }
+.lateral .nav-link:hover, .lateral .nav-link:focus-visible { background: rgba(255, 255, 255, .12); }
+.lateral .nav-link.active { background: rgba(255, 255, 255, .2); font-weight: 600; }
+@media (max-width: 991.98px) { .lateral { display: none; } }
+
+/* Totales del inicio */
+a.card { color: inherit; text-decoration: none; }
+a.card:hover, a.card:focus-visible { border-color: var(--azul-texto); }
+
 /* Botones */
 .btn-primary {
-  --bs-btn-bg: var(--tinta); --bs-btn-border-color: var(--tinta);
-  --bs-btn-hover-bg: var(--tinta-fuerte); --bs-btn-hover-border-color: var(--tinta-fuerte);
-  --bs-btn-active-bg: var(--tinta-fuerte); --bs-btn-active-border-color: var(--tinta-fuerte);
-  --bs-btn-focus-shadow-rgb: 32, 36, 43;
+  --bs-btn-bg: var(--azul); --bs-btn-border-color: var(--azul);
+  --bs-btn-hover-bg: var(--azul-fuerte); --bs-btn-hover-border-color: var(--azul-fuerte);
+  --bs-btn-active-bg: var(--azul-fuerte); --bs-btn-active-border-color: var(--azul-fuerte);
+  --bs-btn-focus-shadow-rgb: 27, 79, 156;
 }
-.btn-outline-primary {
-  --bs-btn-color: var(--tinta); --bs-btn-border-color: #b5bac1;
-  --bs-btn-hover-bg: var(--tinta); --bs-btn-hover-border-color: var(--tinta);
-  --bs-btn-active-bg: var(--tinta); --bs-btn-active-border-color: var(--tinta);
-  --bs-btn-focus-shadow-rgb: 32, 36, 43;
-}
-.btn-secondary {
-  --bs-btn-color: var(--tinta); --bs-btn-bg: #fff; --bs-btn-border-color: #b5bac1;
-  --bs-btn-hover-color: var(--tinta); --bs-btn-hover-bg: #eceef0; --bs-btn-hover-border-color: #b5bac1;
-  --bs-btn-active-color: var(--tinta); --bs-btn-active-bg: #e2e5e8; --bs-btn-active-border-color: #b5bac1;
+.btn-outline-primary, .btn-outline-secondary, .btn-secondary {
+  --bs-btn-color: var(--azul-texto); --bs-btn-bg: transparent; --bs-btn-border-color: var(--azul-texto);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--azul); --bs-btn-hover-border-color: var(--azul);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--azul); --bs-btn-active-border-color: var(--azul);
+  --bs-btn-focus-shadow-rgb: 27, 79, 156;
 }
 
 /* Formularios */
-.form-control:focus, .form-select:focus { border-color: var(--tinta); box-shadow: 0 0 0 .2rem rgba(32, 36, 43, .15); }
+.form-control:focus, .form-select:focus { border-color: var(--azul-texto); box-shadow: 0 0 0 .2rem rgba(27, 79, 156, .2); }
 .form-label { font-weight: 500; margin-bottom: .3rem; }
-.card { border-color: var(--borde); }
-.card-header { background: #fff; }
+.card-header { background: transparent; }
 
 /* Tablas */
-.table > thead th { font-size: .85rem; font-weight: 600; color: #555c66; white-space: nowrap; }
+.table > thead th { font-size: .85rem; font-weight: 600; color: var(--texto-tenue); white-space: nowrap; }
 .table > :not(caption) > * > * { padding: .65rem .75rem; }
 main > .table:not(.table-bordered) {
-  border: 1px solid var(--borde); border-radius: .5rem;
+  border: 1px solid var(--bs-border-color); border-radius: .5rem;
   border-collapse: separate; border-spacing: 0; overflow: hidden;
 }
 main > .table:not(.table-bordered) > tbody > tr:last-child > td { border-bottom: 0; }
@@ -66,11 +87,39 @@ main > .table:not(.table-bordered) > tbody > tr:last-child > td { border-bottom:
   main > .table { display: block; overflow-x: auto !important; }
 }
 
+/* Status: cuadrícula semanal */
+.semana { table-layout: fixed; min-width: 960px; }
+.semana thead th { text-align: center; }
+.semana thead .hoy { color: var(--azul-texto); box-shadow: inset 0 -3px 0 var(--azul-texto); }
+.semana tbody th { text-align: center; vertical-align: middle; }
+.semana > tbody > tr > td { padding: .35rem; height: 6rem; }
+.semana .codigo-camion {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 3.5rem; height: 3.5rem; padding-inline: .5rem; border-radius: 1.75rem;
+  background: var(--azul); color: #fff; font-size: 1.5rem; font-weight: 700;
+}
+.semana .patente { display: block; margin-top: .25rem; font-size: .8rem; font-weight: 400; color: var(--texto-tenue); }
+.semana .hoja {
+  display: block; padding: .35rem .5rem; border-radius: .35rem; font-size: .8rem; line-height: 1.35;
+  text-decoration: none; overflow-wrap: anywhere;
+  background: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-text-emphasis);
+}
+.semana .hoja + .hoja { margin-top: .35rem; }
+.semana .hoja:hover, .semana .hoja:focus-visible { text-decoration: underline; }
+.semana .hoja > * { display: block; }
+/* Colores por HojaRuta.Estado; el 1 (no iniciada) usa el gris de base */
+.semana .estado-2 { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
+.semana .estado-3 { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+.semana .estado-4 { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
+.semana .estado-5 { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.semana .estado-6 { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+
 /* Impresión */
 @media print {
   .no-print { display: none !important; }
   body { background: #fff !important; font-size: 10pt; }
-  main.container { max-width: none; padding: 0 !important; }
+  body, .contenido { display: block; }
+  .contenido > main { max-width: none !important; padding: 0 !important; }
   .card { box-shadow: none !important; }
   .table > thead th { white-space: normal; color: #000; }
   .table > :not(caption) > * > * { padding: .35rem .5rem; }

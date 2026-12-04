@@ -26,7 +26,7 @@ Cada entidad se define en `views.py` con una clase `XxxConfig` (modelo, form, `t
 
 `url_base` une las piezas: el diccionario `ABMS` de `urls.py` genera los nombres `<url_base>_lista`, `_alta`, `_modificacion` y `_baja`, y las plantillas genéricas (`listado.html`, `formulario.html`, `confirmar_baja.html`) arman los enlaces a partir de él. La clave en `ABMS` y el `url_base` deben coincidir.
 
-Para agregar una entidad: modelo, form (con `BootstrapMixin`), `Config` y vistas, entrada en `ABMS`, enlace en el menú de `base.html` y `admin.py`. Para agregar un campo: modelo, `Meta.fields` del form, `columnas` del listado y migración. `Cliente` tiene una estructura provisoria que se va a ampliar.
+Para agregar una entidad: modelo, form (con `BootstrapMixin`), `Config` y vistas, entrada en `ABMS`, enlace en `_menu.html` (lo usan el menú superior y el panel lateral) y `admin.py`. Para agregar un campo: modelo, `Meta.fields` del form, `columnas` del listado y migración. `Cliente` tiene una estructura provisoria que se va a ampliar.
 
 ### Códigos automáticos
 
@@ -46,7 +46,7 @@ Un remito cargado en una hoja queda bloqueado: para modificarlo hay que quitarlo
 
 ### Estilos
 
-Bootstrap 5 por CDN más `logistica_app/static/logistica_app/estilos.css`, que redefine sus variables. El rojo de la marca se reserva para el menú activo y los botones principales son oscuros, para no confundirlos con los de eliminar. La hoja de ruta se imprime desde su detalle: los ajustes están en `@media print` y `no-print` oculta elementos al imprimir.
+Bootstrap 5 por CDN más `logistica_app/static/logistica_app/estilos.css`, que redefine sus variables. El rojo de la marca se reserva para la sección activa del menú superior, el panel lateral y los botones son azules y los de eliminar, rojos. El modo oscuro usa `data-bs-theme` (se guarda en `localStorage`): en las plantillas no usar colores fijos como `bg-white`, sino las variables del tema. La hoja de ruta se imprime desde su detalle: los ajustes están en `@media print` y `no-print` oculta elementos al imprimir.
 
 ### Bajas
 

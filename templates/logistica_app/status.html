@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Status{% endblock %}
+{% block content %}
+<h2 class="mb-4">Status</h2>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="?semana={{ semana_anterior|date:'Y-m-d' }}" class="btn btn-primary" title="Semana anterior" aria-label="Semana anterior"><i class="bi bi-arrow-left"></i></a>
+  <div class="text-center">
+    <span class="fs-5 fw-semibold">Semana del {{ dias.0|date:"d/m/Y" }} al {{ dias.6|date:"d/m/Y" }}</span>
+    {% if hoy not in dias %}<a href="{% url 'status' %}" class="d-block small">Volver a la semana actual</a>{% endif %}
+  </div>
+  <a href="?semana={{ semana_siguiente|date:'Y-m-d' }}" class="btn btn-primary" title="Semana siguiente" aria-label="Semana siguiente"><i class="bi bi-arrow-right"></i></a>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-bordered semana">
+    <thead>
+      <tr>
+        <th>Camión</th>
+        {% for dia in dias %}
+        <th{% if dia == hoy %} class="hoy"{% endif %}>{{ dia|date:"l"|capfirst }}<br>{{ dia|date:"d/m/Y" }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for camion, celdas in filas %}
+      <tr>
+        <th scope="row"><span class="codigo-camion">{{ camion.codigo_interno }}</span><span class="patente">{{ camion.patente }}</span></th>
+        {% for hojas in celdas %}
+        <td>
+          {% for h in hojas %}
+          <a href="{% url 'hoja_ruta_detalle' h.pk %}" class="hoja estado-{{ h.estado }}">
+            <strong>Hoja {{ h.codigo }}</strong>
+            <span>{{ h.chofer.apellido }}</span>
+            <span>{{ h.get_estado_display }}</span>
+          </a>
+          {% endfor %}
+        </td>
+        {% endfor %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="text-muted">No hay camiones cargados.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

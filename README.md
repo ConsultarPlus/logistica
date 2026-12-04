@@ -84,6 +84,7 @@ logistica/
 - Un remito cargado en una hoja de ruta no se puede modificar; para corregirlo, primero hay que quitarlo de la hoja.
 - La hoja de ruta puede quedar sin remitos; el detalle muestra el total de bultos y se puede imprimir.
 - Cada hoja de ruta tiene un estado: ruta no iniciada (inicial), retirado, en tránsito, demorado, postergado o entregado.
+- *Status* muestra las hojas de ruta de la semana por camión y día, y *Estadísticas*, los remitos y bultos por mes, cliente, chofer, camión y destino.
 - La lista de hojas de ruta tiene un enlace que abre el recorrido en Google Maps, con las paradas en el orden de la hoja.
 - No se puede borrar un cliente/chofer/camión/remito que esté en uso.
 

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Estadísticas{% endblock %}
+{% block content %}
+<h2 class="mb-4">Estadísticas</h2>
+<div class="row g-4">
+  {% for titulo, filas in resumenes %}
+  <div class="col-xl-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">{{ titulo }}</div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th></th><th class="text-end">Hojas de ruta</th><th class="text-end">Remitos</th><th class="text-end">Bultos</th></tr></thead>
+          <tbody>
+          {% for f in filas %}
+            <tr><td>{{ f.etiqueta }}</td><td class="text-end">{{ f.hojas }}</td><td class="text-end">{{ f.remitos }}</td><td class="text-end">{{ f.bultos }}</td></tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-muted">Todavía no hay remitos en hojas de ruta.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

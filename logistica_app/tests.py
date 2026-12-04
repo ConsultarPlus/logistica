@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import Camion, Chofer, Cliente, HojaRuta, Remito
 
@@ -38,10 +39,59 @@ class LogisticaTests(TestCase):
         self.assertEqual(self.camion.patente, 'AB123CD')
 
     def test_paginas_cargan(self):
-        for nombre in ['inicio', 'cliente_lista', 'chofer_lista', 'camion_lista', 'remito_lista',
+        for nombre in ['inicio', 'status', 'estadisticas', 'cliente_lista', 'chofer_lista', 'camion_lista', 'remito_lista',
                        'hoja_ruta_lista', 'cliente_alta', 'chofer_alta', 'camion_alta', 'remito_alta',
                        'hoja_ruta_alta']:
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
+
+    def test_totales_enlazan_a_cada_entidad(self):
+        inicio = self.client.get(reverse('inicio'))
+        for _, _, enlace in inicio.context['totales']:
+            self.assertContains(inicio, f'<a href="{enlace}" class="card')
+            self.assertEqual(self.client.get(enlace).status_code, 200)
+
+    def test_rutas_del_dia(self):
+        hoy = timezone.localdate()
+        de_hoy, _ = [HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha=f)
+                     for f in (hoy, hoy - timedelta(days=1))]
+        resp = self.client.get(reverse('inicio'))
+        self.assertEqual(list(resp.context['hojas_del_dia']), [de_hoy])
+        self.assertEqual(len(resp.context['ultimas_hojas']), 2)
+
+    def test_status_semanal(self):
+        # Se carga después pero tiene código menor: va primero
+        Camion.objects.filter(pk=self.camion.pk).update(codigo_interno=10)
+        otro = Camion.objects.create(codigo_interno=2, marca='Scania', modelo='P310', patente='AC456EF')
+        # El 04/12/2026 es viernes; la semana va del 30/11 al 06/12
+        viernes, _ = [HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha=f)
+                      for f in ('2026-12-04', '2026-12-07')]
+        url = reverse('status')
+        resp = self.client.get(url, {'semana': '2026-12-02'})
+        self.assertEqual([c for c, _ in resp.context['filas']], [otro, self.camion])
+        self.assertEqual(resp.context['filas'][1][1], [[], [], [], [], [viernes], [], []])
+        for texto in ('30/11/2026', '06/12/2026', '?semana=2026-11-23', '?semana=2026-12-07'):
+            self.assertContains(resp, texto)
+        self.assertEqual(self.client.get(url, {'semana': '2026-13-45'}).status_code, 200)
+
+    def test_estadisticas(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
+        resp = self.client.get(reverse('estadisticas'))
+        por_mes, por_cliente = [filas for _, filas in resp.context['resumenes'][:2]]
+        self.assertEqual([(f['hojas'], f['remitos'], f['bultos']) for f in por_mes], [(1, 2, 8)])
+        self.assertEqual([(f['etiqueta'], f['bultos']) for f in por_cliente], [(self.cli1, 5), (self.cli2, 3)])
+        self.assertContains(resp, 'Diciembre')
+
+    def test_remitos_sin_asignar(self):
+        self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))
+        resp = self.client.get(reverse('remito_lista'), {'sin_asignar': '1'})
+        self.assertEqual(list(resp.context['object_list']), [self.r2])
+
+    def test_paginacion_conserva_filtros(self):
+        for i in range(21):
+            Remito.objects.create(cliente=self.cli1, numero_cliente=f'P{i}', cantidad_bultos=1, origen='Depósito',
+                                  destino_localidad='Rosario', destino_domicilio='Mitre 1')
+        resp = self.client.get(reverse('remito_lista'), {'sin_asignar': '1'})
+        self.assertContains(resp, 'href="?sin_asignar=1&amp;page=2"')
 
     def test_requiere_login(self):
         self.client.logout()

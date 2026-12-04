@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 {% block content %}
 <h2 class="mb-4">Panel de logística</h2>
-<div class="row g-3 mb-4">
-  {% for nombre, valor in totales.items %}
+<div class="row g-3 mb-5">
+  {% for nombre, valor, enlace in totales %}
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card text-center shadow-sm h-100">
+    <a href="{{ enlace }}" class="card text-center shadow-sm h-100">
       <div class="card-body">
         <div class="fs-3 fw-bold">{{ valor }}</div>
         <div class="text-muted small">{{ nombre }}</div>
       </div>
-    </div>
+    </a>
   </div>
   {% endfor %}
 </div>
@@ -18,17 +18,8 @@
   <h5 class="mb-0">Últimas hojas de ruta</h5>
   <a href="{% url 'hoja_ruta_alta' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus"></i> Nueva hoja de ruta</a>
 </div>
-<table class="table table-sm table-hover bg-white">
-  <thead><tr><th>Código</th><th>Fecha</th><th>Chofer</th><th>Camión</th></tr></thead>
-  <tbody>
-  {% for h in ultimas_hojas %}
-    <tr>
-      <td><a href="{% url 'hoja_ruta_detalle' h.pk %}">{{ h.codigo }}</a></td>
-      <td>{{ h.fecha|date:"d/m/Y" }}</td><td>{{ h.chofer }}</td><td>{{ h.camion.patente }}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="4" class="text-muted">Todavía no hay hojas de ruta.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% include 'logistica_app/_hojas_resumen.html' with hojas=ultimas_hojas vacio='Todavía no hay hojas de ruta.' %}
+
+<h5 class="mt-5 mb-2">Rutas del día</h5>
+{% include 'logistica_app/_hojas_resumen.html' with hojas=hojas_del_dia vacio='No hay hojas de ruta para hoy.' %}
 {% endblock %}
