@@ -12,11 +12,15 @@ El entorno virtual está en `.venv` (Windows); si no está activado, usar `.venv
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver
-python manage.py test
-python manage.py test logistica_app.tests.LogisticaTests.test_patente_normalizada   # un solo test
+python manage.py test --settings=config.settings_test --noinput
+python manage.py test --settings=config.settings_test logistica_app.tests.LogisticaTests.test_patente_normalizada   # un solo test
 ```
 
-Los tests corren contra PostgreSQL: el servidor tiene que estar levantado y el usuario necesita permiso para crear bases. La conexión se configura con `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`. Los valores por defecto están en `config/settings.py`.
+`DJANGO_SECRET_KEY` es obligatoria siempre (en desarrollo, cualquier valor y `DJANGO_DEBUG=True`). Los settings son `config/base.py` (común), `config/settings.py` (producción, PostgreSQL con `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) y `config/settings_test.py` (SQLite en memoria, que usa el builder de CPlus Platform). En `settings_test` las migraciones de `logistica_app` están desactivadas, porque crean secuencias con SQL de PostgreSQL, y `nextval()` se emula. Sin `--settings`, los tests corren contra PostgreSQL con las migraciones reales.
+
+### Docker / CPlus Platform
+
+Lo que se cambie de Docker, compose, dependencias, variables, settings, migraciones, arranque o persistencia tiene que respetar `docs/DOCKERIZACION_PLATFORM.md`. `entrypoint.sh` aplica las migraciones y arranca gunicorn en el puerto 8000. `compose.yml` define `web` (`${LOGISTICA_IMAGE}`) y `db` (volumen `pgdata`). WhiteNoise sirve los estáticos, que se generan con `collectstatic` en el build. `GET /health/` no pide login.
 
 ## Arquitectura
 

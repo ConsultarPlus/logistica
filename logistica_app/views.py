@@ -4,10 +4,11 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.forms import Form
 from django.db.models import Count, F, ProtectedError, Q, Sum
 from django.db.models.functions import TruncMonth
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -20,6 +21,13 @@ from django.views.generic import (CreateView, DeleteView, DetailView, ListView,
 from .forms import (CamionForm, ChoferForm, ClienteForm, DetalleFormSet,
                     HojaRutaForm, RemitoForm)
 from .models import Camion, Chofer, Cliente, HojaRuta, HojaRutaDetalle, Remito
+
+
+def health(request):
+    """Healthcheck sin login para CPlus Platform: comprueba la conexión a la base."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT 1')
+    return JsonResponse({'status': 'ok'})
 
 
 # ---------------------------------------------------------------------------

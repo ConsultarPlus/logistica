@@ -22,19 +22,22 @@ pip install -r requirements.txt
 
 ## 3. Configurar la conexión
 
-`config/settings.py` lee estas variables de entorno (con valores por defecto):
+`config/settings.py` lee estas variables de entorno (la lista completa está en `.env.example`):
 
-| Variable      | Por defecto  |
-|---------------|--------------|
-| `DB_NAME`     | `Logistica`  |
-| `DB_USER`     | `logistica`  |
-| `DB_PASSWORD` | ver `settings.py` |
-| `DB_HOST`     | `localhost`  |
-| `DB_PORT`     | `5432`       |
+| Variable            | Por defecto  |
+|---------------------|--------------|
+| `DJANGO_SECRET_KEY` | obligatoria  |
+| `DJANGO_DEBUG`      | `False` (en desarrollo, `True`) |
+| `DB_NAME`           | `Logistica`  |
+| `DB_USER`           | `logistica`  |
+| `DB_PASSWORD`       | vacía        |
+| `DB_HOST`           | `localhost`  |
+| `DB_PORT`           | `5432`       |
 
-Si tu contraseña es otra, cargala en PyCharm:
+Cargalas en PyCharm:
 *Run → Edit Configurations → (tu config de Django/manage.py) → Environment variables*,
-por ejemplo `DB_PASSWORD=miClave`. (O cambiá el valor por defecto directamente en `settings.py`.)
+por ejemplo `DJANGO_SECRET_KEY=clave-local;DJANGO_DEBUG=True;DB_PASSWORD=miClave`.
+No guardes claves en el código ni en Git.
 
 ## 4. Crear las tablas y el usuario
 
@@ -52,15 +55,30 @@ En pgAdmin vas a ver las tablas: `clientes`, `choferes`, `camiones`, `remitos`,
 
 ## 5. Tests
 
+Corren en SQLite en memoria, sin PostgreSQL:
+
 ```bash
-python manage.py test
+DJANGO_SECRET_KEY=clave-local python manage.py test --settings=config.settings_test --noinput
 ```
+
+`python manage.py test` (sin `--settings`) los corre contra PostgreSQL con las migraciones reales.
+
+## 6. Docker y CPlus Platform
+
+El proyecto se publica y despliega con CPlus Platform (ver `docs/DOCKERIZACION_PLATFORM.md`):
+
+- `Dockerfile`: imagen con gunicorn; los estáticos se generan en el build y los sirve WhiteNoise.
+- `entrypoint.sh`: aplica `migrate --noinput` una sola vez y arranca gunicorn en el puerto 8000.
+- `compose.yml`: servicios `web` (imagen `${LOGISTICA_IMAGE}`) y `db` (PostgreSQL 16, volumen `pgdata`).
+  Platform genera el `.env` de cada instalación; `.env.example` sólo documenta las variables.
+- `GET /health/`: sin login, responde 200 si la base está accesible.
+- No hay archivos subidos por usuarios, así que no hay volumen de media. El backup de Platform cubre PostgreSQL.
 
 ## Estructura
 
 ```
 logistica/
-├── config/                  # settings, urls principales
+├── config/                  # base.py (común), settings.py (producción), settings_test.py (tests), urls
 ├── logistica_app/
 │   ├── models.py            # Cliente, Chofer, Camion, Remito, HojaRuta, HojaRutaDetalle
 │   ├── forms.py             # formularios + formset del detalle de la hoja de ruta

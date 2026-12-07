@@ -97,6 +97,10 @@ class LogisticaTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('cliente_lista')).status_code, 302)
 
+    def test_health_sin_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get('/health/').status_code, 200)
+
     def test_codigos_automaticos(self):
         self.assertEqual(self.r2.codigo_interno, self.r1.codigo_interno + 1)
 
