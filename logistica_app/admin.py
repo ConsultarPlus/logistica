@@ -44,6 +44,6 @@ class DetalleInline(admin.TabularInline):
 
 @admin.register(HojaRuta)
 class HojaRutaAdmin(CodigoAutomaticoAdmin):
-    list_display = ('codigo', 'fecha', 'chofer', 'camion', 'estado')
+    list_display = ('codigo', 'fecha', 'chofer', 'camion', 'estado', 'km_recorridos')
     list_filter = ('estado', 'fecha')
     inlines = [DetalleInline]

@@ -22,7 +22,7 @@
       <ul class="navbar-nav me-auto">
         {% include 'logistica_app/_menu.html' %}
       </ul>
-      <button type="button" id="cambiar-tema" class="btn btn-secondary btn-sm me-3"><i class="bi"></i></button>
+      <button type="button" id="cambiar-tema" class="btn btn-secondary btn-sm me-3"><i class="bi"></i> <span></span></button>
       <span class="navbar-text me-3">{{ user.username }}</span>
       <form method="post" action="{% url 'logout' %}" class="d-inline">
         {% csrf_token %}
@@ -61,8 +61,8 @@
   function mostrarTema() {
     const oscuro = raiz.dataset.bsTheme === 'dark';
     boton.firstElementChild.className = oscuro ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+    boton.lastElementChild.textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
     boton.title = oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
-    boton.setAttribute('aria-label', boton.title);
   }
 
   if (boton) {

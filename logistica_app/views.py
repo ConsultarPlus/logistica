@@ -14,7 +14,9 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
+from django.utils.decorators import method_decorator
 from django.utils.text import capfirst
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import (CreateView, DeleteView, DetailView, ListView,
                                   TemplateView, UpdateView)
 
@@ -150,25 +152,58 @@ class StatusView(LoginRequiredMixin, TemplateView):
 
 
 class EstadisticasView(LoginRequiredMixin, TemplateView):
-    """Remitos y bultos cargados en hojas de ruta, agrupados por distintos criterios."""
+    """Resúmenes de hojas de ruta, remitos, bultos y km. Cada uno es (título, columnas, [(etiqueta, valores)])."""
     template_name = 'logistica_app/estadisticas.html'
+    meses = 6  # columnas de las hojas mensuales
 
     def resumen(self, criterio, etiqueta=str, orden='-bultos', limite=10):
+        """Remitos y bultos cargados en hojas de ruta."""
         filas = (HojaRutaDetalle.objects.values(clave=criterio)
                  .annotate(hojas=Count('hoja_ruta', distinct=True), remitos=Count('pk'),
                            bultos=Sum('remito__cantidad_bultos'))
                  .order_by(orden)[:limite])
-        return [{**fila, 'etiqueta': etiqueta(fila['clave'])} for fila in filas]
+        return (['Hojas de ruta', 'Remitos', 'Bultos'],
+                [(etiqueta(f['clave']), [f['hojas'], f['remitos'], f['bultos']]) for f in filas])
+
+    def kilometros(self, criterio, etiqueta, limite=10):
+        """Km recorridos según lo cargado en cada hoja; las hojas sin km no cuentan."""
+        filas = (HojaRuta.objects.filter(km_recorridos__isnull=False).values(clave=criterio)
+                 .annotate(hojas=Count('pk'), km=Sum('km_recorridos')).order_by('-km')[:limite])
+        return ['Hojas de ruta', 'Km'], [(etiqueta(f['clave']), [f['hojas'], f['km']]) for f in filas]
+
+    def hojas_mensuales(self, criterio, etiqueta):
+        """Hojas de ruta por mes (los últimos meses, incluido el actual), de mayor a menor total."""
+        mes = timezone.localdate().replace(day=1)
+        meses = [mes]
+        for _ in range(self.meses - 1):
+            meses.insert(0, (meses[0] - timedelta(days=1)).replace(day=1))
+        siguiente = (mes + timedelta(days=31)).replace(day=1)
+        cantidades = defaultdict(dict)
+        for f in (HojaRuta.objects.filter(fecha__gte=meses[0], fecha__lt=siguiente)
+                  .values(clave=criterio, mes=TruncMonth('fecha')).annotate(hojas=Count('pk'))):
+            cantidades[f['clave']][f['mes']] = f['hojas']
+        filas = sorted(cantidades.items(), key=lambda item: -sum(item[1].values()))
+        return ([capfirst(date_format(m, 'M Y')) for m in meses],
+                [(etiqueta(clave), [por_mes.get(m, 0) for m in meses]) for clave, por_mes in filas])
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        clientes, choferes, camiones = Cliente.objects.in_bulk(), Chofer.objects.in_bulk(), Camion.objects.in_bulk()
+        por_estado = HojaRuta.objects.values('estado').annotate(hojas=Count('pk')).order_by('estado')
         ctx['resumenes'] = [
-            ('Por mes (últimos 12)', self.resumen(TruncMonth('hoja_ruta__fecha'), orden='-clave', limite=12,
-                                                  etiqueta=lambda mes: capfirst(date_format(mes, 'F Y')))),
-            ('Clientes con más bultos', self.resumen(F('cliente'), Cliente.objects.in_bulk().get)),
-            ('Choferes con más bultos', self.resumen(F('hoja_ruta__chofer'), Chofer.objects.in_bulk().get)),
-            ('Camiones con más bultos', self.resumen(F('hoja_ruta__camion'), Camion.objects.in_bulk().get)),
-            ('Localidades de destino con más bultos', self.resumen(F('remito__destino_localidad'))),
+            ('Por mes (últimos 12)', *self.resumen(TruncMonth('hoja_ruta__fecha'), orden='-clave', limite=12,
+                                                   etiqueta=lambda mes: capfirst(date_format(mes, 'F Y')))),
+            ('Clientes con más remitos', *self.resumen(F('cliente'), clientes.get, orden='-remitos')),
+            ('Clientes con más bultos', *self.resumen(F('cliente'), clientes.get)),
+            ('Km recorridos por camión', *self.kilometros(F('camion'), camiones.get)),
+            ('Km recorridos por chofer', *self.kilometros(F('chofer'), choferes.get)),
+            ('Hojas de ruta mensuales por camión', *self.hojas_mensuales(F('camion'), camiones.get)),
+            ('Hojas de ruta mensuales por chofer', *self.hojas_mensuales(F('chofer'), choferes.get)),
+            ('Choferes con más bultos', *self.resumen(F('hoja_ruta__chofer'), choferes.get)),
+            ('Camiones con más bultos', *self.resumen(F('hoja_ruta__camion'), camiones.get)),
+            ('Localidades de destino con más bultos', *self.resumen(F('remito__destino_localidad'))),
+            ('Hojas de ruta por estado', ['Hojas de ruta'],
+             [(HojaRuta.Estado(f['estado']).label, [f['hojas']]) for f in por_estado]),
         ]
         return ctx
 
@@ -286,6 +321,14 @@ class HojaRutaLista(ABMMixin, ListView):
     titulo = 'Hojas de ruta'
     url_base = 'hoja_ruta'
     paginate_by = 20
+    # Columnas que se ordenan con ?orden=<clave> (o -<clave>, descendente)
+    ordenes = {
+        'codigo': ('Código', ['codigo']),
+        'fecha': ('Fecha', ['fecha', 'codigo']),
+        'chofer': ('Chofer', ['chofer__apellido', 'chofer__nombre', 'codigo']),
+        'camion': ('Camión', ['camion__patente', 'codigo']),
+        'estado': ('Estado', ['estado', 'codigo']),
+    }
 
     def get_queryset(self):
         qs = HojaRuta.objects.select_related('chofer', 'camion').prefetch_related('detalles__remito')
@@ -298,12 +341,23 @@ class HojaRutaLista(ABMMixin, ListView):
             qs = qs.filter(fecha__gte=desde)
         if hasta:
             qs = qs.filter(fecha__lte=hasta)
+        orden = self.request.GET.get('orden', '')
+        clave = orden.removeprefix('-')
+        if clave in self.ordenes:
+            signo = '-' if orden.startswith('-') else ''
+            qs = qs.order_by(*[signo + campo for campo in self.ordenes[clave][1]])
         return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx.update(q=self.request.GET.get('q', ''), desde=self.request.GET.get('desde', ''),
                    hasta=self.request.GET.get('hasta', ''))
+        # Encabezados: (etiqueta, orden al hacer clic, flecha del orden actual)
+        orden = self.request.GET.get('orden', '')
+        ctx['encabezados'] = [
+            (etiqueta, f'-{clave}' if orden == clave else clave,
+             {clave: 'bi-caret-up-fill', f'-{clave}': 'bi-caret-down-fill'}.get(orden, ''))
+            for clave, (etiqueta, _) in self.ordenes.items()]
         return ctx
 
 
@@ -344,6 +398,8 @@ class HojaRutaModificacion(HojaRutaFormMixin, UpdateView):
     pass
 
 
+# El listado imprime el detalle cargándolo en un iframe oculto
+@method_decorator(xframe_options_sameorigin, name='dispatch')
 class HojaRutaDetalleView(LoginRequiredMixin, DetailView):
     model = HojaRuta
     template_name = 'logistica_app/hoja_ruta_detalle.html'

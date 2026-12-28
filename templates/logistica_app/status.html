@@ -1,14 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}Status{% endblock %}
+{% load static %}
 {% block content %}
-<h2 class="mb-4">Status</h2>
+<img src="{% static 'logistica_app/logo.png' %}" alt="Ztrans Group" height="55" class="d-none d-print-block mb-3">
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0">Status</h2>
+  <button onclick="window.print()" class="btn btn-outline-secondary no-print"><i class="bi bi-printer"></i> Imprimir</button>
+</div>
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <a href="?semana={{ semana_anterior|date:'Y-m-d' }}" class="btn btn-primary" title="Semana anterior" aria-label="Semana anterior"><i class="bi bi-arrow-left"></i></a>
+  <a href="?semana={{ semana_anterior|date:'Y-m-d' }}" class="btn btn-primary no-print" title="Semana anterior" aria-label="Semana anterior"><i class="bi bi-arrow-left"></i></a>
   <div class="text-center">
     <span class="fs-5 fw-semibold">Semana del {{ dias.0|date:"d/m/Y" }} al {{ dias.6|date:"d/m/Y" }}</span>
-    {% if hoy not in dias %}<a href="{% url 'status' %}" class="d-block small">Volver a la semana actual</a>{% endif %}
+    {% if hoy not in dias %}<a href="{% url 'status' %}" class="d-block small no-print">Volver a la semana actual</a>{% endif %}
   </div>
-  <a href="?semana={{ semana_siguiente|date:'Y-m-d' }}" class="btn btn-primary" title="Semana siguiente" aria-label="Semana siguiente"><i class="bi bi-arrow-right"></i></a>
+  <a href="?semana={{ semana_siguiente|date:'Y-m-d' }}" class="btn btn-primary no-print" title="Semana siguiente" aria-label="Semana siguiente"><i class="bi bi-arrow-right"></i></a>
 </div>
 
 <div class="table-responsive">

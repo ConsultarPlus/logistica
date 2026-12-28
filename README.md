@@ -82,12 +82,17 @@ logistica/
 ├── logistica_app/
 │   ├── models.py            # Cliente, Chofer, Camion, Remito, HojaRuta, HojaRutaDetalle
 │   ├── forms.py             # formularios + formset del detalle de la hoja de ruta
-│   ├── views.py             # ABM genéricos + vistas de hoja de ruta
+│   ├── views.py             # ABM genéricos, hojas de ruta, Status, Estadísticas y /health/
 │   ├── urls.py
 │   ├── admin.py
+│   ├── migrations/          # 0002 crea las secuencias de los códigos automáticos
+│   ├── templatetags/        # filtro `atributo` para las tablas genéricas
 │   ├── static/              # logo y estilos.css (colores de la marca)
 │   └── tests.py
-└── templates/               # Bootstrap 5 (vía CDN)
+├── templates/               # Bootstrap 5 (vía CDN)
+├── docs/                    # DOCKERIZACION_PLATFORM.md: contrato con CPlus Platform
+├── Dockerfile, compose.yml, entrypoint.sh, .env.example
+└── AGENTS.md, CLAUDE.md     # directivas para agentes de desarrollo
 ```
 
 ## Reglas de negocio implementadas
@@ -100,9 +105,12 @@ logistica/
   (el combo se filtra solo al elegir el cliente).
 - Un remito sólo puede estar en **una** hoja de ruta; la lista de remitos muestra en cuál está.
 - Un remito cargado en una hoja de ruta no se puede modificar; para corregirlo, primero hay que quitarlo de la hoja.
-- La hoja de ruta puede quedar sin remitos; el detalle muestra el total de bultos y se puede imprimir.
+- La hoja de ruta puede quedar sin remitos; el detalle muestra el total de bultos y se puede imprimir, también desde la impresora de cada fila del listado.
+- El listado de hojas de ruta se ordena por código, fecha, chofer, camión o estado con un clic en el encabezado; un doble clic en la fila abre el detalle.
+- Los km recorridos de cada hoja de ruta se cargan a mano (opcional).
 - Cada hoja de ruta tiene un estado: ruta no iniciada (inicial), retirado, en tránsito, demorado, postergado o entregado.
-- *Status* muestra las hojas de ruta de la semana por camión y día, y *Estadísticas*, los remitos y bultos por mes, cliente, chofer, camión y destino.
+- *Status* muestra las hojas de ruta de la semana por camión y día y se puede imprimir (apaisado).
+- *Estadísticas* muestra remitos y bultos por mes, cliente, chofer, camión y destino; clientes con más remitos; km recorridos por camión y por chofer; hojas de ruta mensuales (últimos 6 meses) por camión y por chofer, y hojas por estado.
 - La lista de hojas de ruta tiene un enlace que abre el recorrido en Google Maps, con las paradas en el orden de la hoja.
 - No se puede borrar un cliente/chofer/camión/remito que esté en uso.
 

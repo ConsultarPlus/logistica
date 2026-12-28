@@ -5,6 +5,8 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.text import capfirst
 
 from .models import Camion, Chofer, Cliente, HojaRuta, Remito
 
@@ -75,11 +77,38 @@ class LogisticaTests(TestCase):
 
     def test_estadisticas(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1), (self.cli2, self.r2)]))
+        hoy = timezone.localdate()
+        HojaRuta.objects.update(fecha=hoy, km_recorridos=120)
+        HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha=hoy, km_recorridos=30)
+        HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha=hoy)  # sin km: no suma
         resp = self.client.get(reverse('estadisticas'))
-        por_mes, por_cliente = [filas for _, filas in resp.context['resumenes'][:2]]
-        self.assertEqual([(f['hojas'], f['remitos'], f['bultos']) for f in por_mes], [(1, 2, 8)])
-        self.assertEqual([(f['etiqueta'], f['bultos']) for f in por_cliente], [(self.cli1, 5), (self.cli2, 3)])
-        self.assertContains(resp, 'Diciembre')
+        resumenes = {titulo: (columnas, filas) for titulo, columnas, filas in resp.context['resumenes']}
+        self.assertEqual(resumenes['Por mes (últimos 12)'][1], [(capfirst(date_format(hoy, 'F Y')), [1, 2, 8])])
+        self.assertEqual(resumenes['Clientes con más bultos'][1], [(self.cli1, [1, 1, 5]), (self.cli2, [1, 1, 3])])
+        self.assertEqual(resumenes['Km recorridos por camión'][1], [(self.camion, [2, 150])])
+        self.assertEqual(resumenes['Km recorridos por chofer'][1], [(self.chofer, [2, 150])])
+        columnas, filas = resumenes['Hojas de ruta mensuales por camión']
+        self.assertEqual(len(columnas), 6)
+        self.assertEqual(filas, [(self.camion, [0, 0, 0, 0, 0, 3])])
+        self.assertEqual(resumenes['Hojas de ruta por estado'][1], [('Ruta no iniciada', [3])])
+
+    def test_ordenar_hojas_de_ruta(self):
+        otro = Chofer.objects.create(nombre='Ana', apellido='Acosta', dni='31123456')
+        primera = HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha='2026-12-01')
+        segunda = HojaRuta.objects.create(chofer=otro, camion=self.camion, fecha='2026-12-02')
+        url = reverse('hoja_ruta_lista')
+        self.assertEqual(list(self.client.get(url, {'orden': 'chofer'}).context['object_list']), [segunda, primera])
+        resp = self.client.get(url, {'orden': '-codigo', 'q': ''})
+        self.assertEqual(list(resp.context['object_list']), [segunda, primera])
+        # Un nuevo clic invierte el orden y conserva los filtros
+        self.assertContains(resp, 'href="?orden=codigo&amp;q="')
+        self.assertContains(resp, 'bi-caret-down-fill')
+
+    def test_hoja_ruta_imprimible_desde_listado(self):
+        hoja = HojaRuta.objects.create(chofer=self.chofer, camion=self.camion, fecha='2026-12-01')
+        self.assertContains(self.client.get(reverse('hoja_ruta_lista')), 'js-imprimir')
+        resp = self.client.get(reverse('hoja_ruta_detalle', args=[hoja.pk]))
+        self.assertEqual(resp.headers['X-Frame-Options'], 'SAMEORIGIN')
 
     def test_remitos_sin_asignar(self):
         self.client.post(reverse('hoja_ruta_alta'), self.datos_hoja([(self.cli1, self.r1)]))

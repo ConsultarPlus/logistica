@@ -123,6 +123,7 @@ class HojaRuta(models.Model):
     camion = models.ForeignKey(Camion, on_delete=models.PROTECT, related_name='hojas_ruta', verbose_name='camión')
     fecha = models.DateField()
     estado = models.PositiveSmallIntegerField(choices=Estado.choices, default=Estado.NO_INICIADA)
+    km_recorridos = models.PositiveIntegerField('km recorridos', null=True, blank=True)
 
     class Meta:
         db_table = 'hojas_ruta'

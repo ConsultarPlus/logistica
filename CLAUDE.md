@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Módulo de logística en Django 5.2 + PostgreSQL: ABM de clientes, choferes, camiones y remitos, y armado de hojas de ruta. El código, los nombres de URL y los textos de la interfaz están en español (es-ar).
 
+**Leer y respetar `AGENTS.md`**: directivas obligatorias (cambios mínimos, nada "por las dudas", migraciones solo si son indispensables, informar al final qué se cambió y qué tests se corrieron). Ramas: se trabaja en `desarrollo`; `produccion` es la productiva y no se toca sin autorización explícita.
+
 ## Comandos
 
 El entorno virtual está en `.venv` (Windows); si no está activado, usar `.venv\Scripts\python.exe`.
@@ -48,9 +50,17 @@ Las reglas de los renglones están repartidas:
 
 Un remito cargado en una hoja queda bloqueado: para modificarlo hay que quitarlo antes de la hoja. Lo valida `Remito.clean()`, así que aplica a los formularios y al admin, pero no a `save()` ni `update()` directos. Esto también evita que `HojaRutaDetalle.cliente` quede distinto de `Remito.cliente`.
 
+El listado se ordena con `?orden=<clave>` (o `-<clave>`) según `HojaRutaLista.ordenes`, abre el detalle con doble clic en la fila e imprime cada hoja cargando su detalle en un iframe oculto (por eso `HojaRutaDetalleView` permite `X-Frame-Options: SAMEORIGIN`).
+
+La hoja tiene un `estado` (`HojaRuta.Estado`, `IntegerChoices`) y `enlaces_google_maps` arma el recorrido (orígenes y después destinos, sin repetidos), dividido en tramos porque Google admite hasta 9 paradas intermedias por enlace.
+
+### Otras vistas
+
+`InicioView` (totales, hojas del día y últimas), `StatusView` (cuadrícula semanal camión × día, parámetro `?semana=AAAA-MM-DD`) y `EstadisticasView` (cada resumen es `(título, columnas, [(etiqueta, valores)])`: `resumen()` agrupa remitos y bultos de `HojaRutaDetalle`; `kilometros()` suma `HojaRuta.km_recorridos`, que se carga a mano, y `hojas_mensuales()` cuenta hojas de los últimos meses por camión o chofer). No son ABM: se agregan a mano en `urls.py` y `_menu.html`.
+
 ### Estilos
 
-Bootstrap 5 por CDN más `logistica_app/static/logistica_app/estilos.css`, que redefine sus variables. El rojo de la marca se reserva para la sección activa del menú superior, el panel lateral y los botones son azules y los de eliminar, rojos. El modo oscuro usa `data-bs-theme` (se guarda en `localStorage`): en las plantillas no usar colores fijos como `bg-white`, sino las variables del tema. La hoja de ruta se imprime desde su detalle: los ajustes están en `@media print` y `no-print` oculta elementos al imprimir.
+Bootstrap 5 por CDN más `logistica_app/static/logistica_app/estilos.css`, que redefine sus variables. El rojo de la marca se reserva para la sección activa del menú superior, el panel lateral y los botones son azules y los de eliminar, rojos. El modo oscuro usa `data-bs-theme` (se guarda en `localStorage`): en las plantillas no usar colores fijos como `bg-white`, sino las variables del tema. Se imprimen la hoja de ruta (desde su detalle o el listado) y el Status (apaisado, con la página con nombre `@page status`): los ajustes están en `@media print` y `no-print` oculta elementos al imprimir.
 
 ### Bajas
 

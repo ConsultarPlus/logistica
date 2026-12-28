@@ -67,7 +67,7 @@ class RemitoForm(BootstrapMixin, CodigoAutomaticoMixin, forms.ModelForm):
 class HojaRutaForm(BootstrapMixin, CodigoAutomaticoMixin, forms.ModelForm):
     class Meta:
         model = HojaRuta
-        fields = ['chofer', 'camion', 'fecha', 'estado']
+        fields = ['chofer', 'camion', 'fecha', 'estado', 'km_recorridos']
         widgets = {'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 
 

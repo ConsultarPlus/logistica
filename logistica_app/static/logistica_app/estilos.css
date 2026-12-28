@@ -114,8 +114,16 @@ main > .table:not(.table-bordered) > tbody > tr:last-child > td { border-bottom:
 .semana .estado-5 { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
 .semana .estado-6 { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
 
-/* Impresión */
+/* Listado de hojas de ruta: doble clic en la fila e iframe para imprimir */
+tr[data-href] { cursor: pointer; }
+.marco-impresion { position: fixed; width: 0; height: 0; border: 0; }
+
+/* Impresión: el status va apaisado y conserva los colores de los estados */
+@page status { size: landscape; }
 @media print {
+  .semana { page: status; min-width: 0; }
+  .semana .hoja, .semana .codigo-camion { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .semana > tbody > tr > td { height: auto; }
   .no-print { display: none !important; }
   body { background: #fff !important; font-size: 10pt; }
   body, .contenido { display: block; }
